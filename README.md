@@ -239,7 +239,7 @@ npm run lint
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/obsanet2021-pixel/yunix.git
+git clone https://github.com/obsx-dev/yunix.git
 
 # 2. Navigate into the project
 cd yunix

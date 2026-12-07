@@ -319,4 +319,4 @@ Available tools:
 
 ---
 
-**Questions?** Check the [MCP README](./README.md) or the [Yunix documentation](https://github.com/obsanet2021-pixel/yunix).
+**Questions?** Check the [MCP README](./README.md) or the [Yunix documentation](https://github.com/obsx-dev/yunix).
