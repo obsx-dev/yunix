@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./src/assets/yunix-logo.png" alt="Yunix" width="120" />
+<img src="./src/assets/yunix-logo.svg" alt="Yunix" width="120" />
 
 # YUNIX
 
