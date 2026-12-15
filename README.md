@@ -1,111 +1,88 @@
-# Yunix — AI-Powered Trading Assistant
+<div align="center">
 
-> Your personal trading companion built for disciplined funded and non-funded traders.
+<img src="./src/assets/yunix-logo.png" alt="Yunix" width="120" />
 
-<<<<<<< HEAD
-Yunix is a full-stack web application that helps traders track, analyse, and improve their performance. It combines a structured trade journal, backtesting tools, trading platform integration, an AI assistant, and a comprehensive educational courses system behind a secure authentication and subscription model.
+# YUNIX
 
----
+**The disciplined trading workspace for funded and independent traders.**
 
-# Table of Contents
+<p>
+  <a href="https://yunixofficial.com"><strong>Website</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/obsx-dev/yunix"><strong>Repository</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#desktop-application-preview"><strong>Desktop Preview</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#getting-started"><strong>Get Started</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#subscription-plans"><strong>Plans</strong></a>
+</p>
 
-- Features
-- Tech Stack
-- Project Structure
-- Getting Started
-- Environment Variables
-- Subscription Plans
-- Deployment
-- Contributing
+<p>
+  <img alt="React 18" src="https://img.shields.io/badge/React-18-0B0F14?style=for-the-badge&logo=react&logoColor=61DAFB" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-0B0F14?style=for-the-badge&logo=typescript&logoColor=3178C6" />
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Backend-0B0F14?style=for-the-badge&logo=supabase&logoColor=3FCF8E" />
+  <img alt="Gemini AI" src="https://img.shields.io/badge/Gemini-AI_Assistant-0B0F14?style=for-the-badge&logo=googlegemini&logoColor=8E75FF" />
+  <img alt="Windows Desktop" src="https://img.shields.io/badge/Windows-Desktop_App-0B0F14?style=for-the-badge&logo=windows&logoColor=00A4EF" />
+  <img alt="License" src="https://img.shields.io/badge/License-Private-0B0F14?style=for-the-badge" />
+</p>
 
----
-
-# Features
-
-## Trading Tools
-
-- **Trade Journal** — Log and review daily trades
-- **Trade Management** — Organise and manage open and closed positions
-- **Analytics Dashboard** — Visual performance metrics, win rate, and P&L statistics
-- **Backtesting** — Test strategies against historical market data
-- **Trading Platform Integration** — Connect supported trading accounts
-- **Economic Calendar** — Stay informed on upcoming market events
-- **Trading Sessions** — Track session-specific performance
-
-## AI Assistant
-
-- AI-powered trading assistant
-- Personalized insights based on trading performance
-- Chart image analysis
-- Rich markdown responses
-
-## Certificates & Achievements
-
-- View trading achievement certificates
-- Print certificates (supported plans)
-
-## Educational Courses
-
-- Browse educational trading courses
-- Video-based learning content
-- Course categorization and filtering
-
-## Administration
-
-- User management
-- Course management
-- Platform configuration
+</div>
 
 ---
 
-# Tech Stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, TypeScript, Vite |
-| UI | Tailwind CSS, shadcn/ui, Radix UI |
-| State Management | TanStack Query, React Hook Form |
-| Backend | Supabase |
-| Database | PostgreSQL |
-| AI | Generative AI |
-| Charts | Recharts |
-| Mobile | Capacitor |
-| Deployment | Modern Cloud Hosting |
-| Testing | Playwright |
-| Linting | ESLint |
+Yunix is a full-stack trading platform built for traders who treat performance like a craft. It combines a structured trade journal, analytics, backtesting, MT5 integration, a Gemini-powered AI assistant, and a role-based education/subscription system into one disciplined workflow — available as a web platform and a native Windows desktop workspace.
 
 ---
 
-# Project Structure
+## Desktop Application Preview
+
+<div align="center">
+
+<!--
+  Desktop screenshots (drop real captures here):
+  - ./public/screenshots/desktop-workspace.png   (main workspace / dashboard view)
+  - ./public/screenshots/desktop-backtester.png   (backtest / charting view)
+  Recommended: 1600x900+ PNG, dark UI captures from the Yunix desktop app.
+-->
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./public/screenshots/desktop-workspace.png" alt="Yunix Desktop Workspace" width="100%" />
+      <br />
+      <sub><strong>Desktop Workspace</strong> — multi-pane trading command center</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./public/screenshots/desktop-backtester.png" alt="Yunix Desktop Backtester" width="100%" />
+      <br />
+      <sub><strong>Backtest &amp; Charting</strong> — strategy replay with performance context</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Preview frames reference local assets. Add real captures to <code>./public/screenshots/</code> (or <code>./docs/assets/</code>) to render them on GitHub.</sub>
+
+</div>
+
+<br />
 
 ```text
-yunix/
-├── src/
-├── public/
-├── supabase/
-├── scripts/
-├── package.json
-├── .env.example
-└── README.md
-=======
-Yunix is a full-stack web application that helps traders track, analyse, and improve their performance. It combines a structured trade journal, backtesting tools, MT5 integration, an AI assistant, and a comprehensive educational courses system — all behind a tiered subscription model with role-based access control.
+┌──────────────────────────────────────────────────────────────────────────────┐
+│  YUNIX DESKTOP                                              Windows Native   │
+├──────────────┬───────────────────────────────────────────────┬───────────────┤
+│  WORKSPACE   │  MULTI-PANE CHARTING / MARKET VIEW            │  AI ASSISTANT │
+│  Dashboard   │  ─────────────────────────────────────────    │  Context-aware│
+│  Journal     │  Price action · Sessions · Indicators         │  Gemini chat  │
+│  Analytics   │  Backtest replay · Execution review           │  Chart review │
+│  Backtesting │  Trade-by-trade performance context           │  Risk notes   │
+│  Accounts    │                                               │               │
+├──────────────┴───────────────────────────────────────────────┴───────────────┤
+│  Native .exe / portable .zip  ·  Local-first workflow  ·  Built for focus    │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
 
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [Environment Variables](#environment-variables)
-- [Subscription Plans](#subscription-plans)
-- [Role-Based Access](#role-based-access)
-- [Routes Overview](#routes-overview)
-- [Database Schema](#database-schema)
-- [Deployment](#deployment)
-- [Development Guidelines](#development-guidelines)
-- [Contributing](#contributing)
+**What the desktop app delivers:** a native Windows workspace (`.exe` / portable `.zip`) with multi-pane charting, a structured trade journal, backtesting, account/leaderboard views, and a Gemini-powered AI assistant — designed for fast, distraction-free execution review.
 
 ---
 
@@ -153,16 +130,17 @@ Yunix is a full-stack web application that helps traders track, analyse, and imp
 | Backend / Database | Supabase (PostgreSQL, Auth, Edge Functions, RLS) |
 | AI | Google Generative AI (Gemini) |
 | Charts | Recharts |
+| Desktop | Tauri (Windows native `.exe` / portable `.zip`) |
 | Mobile | Capacitor (iOS/Android) |
 | Deployment | Netlify, Cloudflare Workers (Wrangler) |
-| Testing | Playwright |
+| Testing | Playwright, Vitest |
 | Linting | ESLint, TypeScript ESLint, Husky, lint-staged |
 
 ---
 
 ## Project Structure
 
-```
+```text
 yunix/
 ├── src/
 │   ├── components/         # Reusable UI components
@@ -171,8 +149,10 @@ yunix/
 │   │   └── features.ts     # Feature access config and useFeatureAccess hook
 │   ├── pages/              # Route-level page components
 │   │   └── admin/          # Admin-only pages (FeatureManagement, etc.)
+│   ├── desktop/            # Desktop workspace UI (pages, charts, hooks)
 │   ├── hooks/              # Custom React hooks
 │   └── lib/                # Utilities, helpers, and examples
+├── src-tauri/              # Tauri desktop shell (Rust) and native packaging
 ├── supabase/
 │   ├── functions/          # Edge Functions
 │   └── migrations/         # Versioned database migrations
@@ -184,49 +164,10 @@ yunix/
 ├── SETUP.md
 ├── DEVELOPMENT_INSTRUCTIONS.md
 └── vite.config.ts
->>>>>>> ea99e61 (Prepare Yunix for deployment and MCP server support)
 ```
 
 ---
 
-<<<<<<< HEAD
-# Getting Started
-
-## Prerequisites
-
-- Node.js 18+
-- npm 9+
-- Supabase Project
-
-## Installation
-
-```bash
-git clone <repository-url>
-
-cd yunix
-
-npm install
-
-cp .env.example .env
-
-npm run dev
-```
-
-The application will be available at:
-
-```text
-http://localhost:5173
-```
-
-### Available Scripts
-
-```bash
-npm run dev
-npm run build
-npm run build:dev
-npm run preview
-npm run lint
-=======
 ## Getting Started
 
 ### Prerequisites
@@ -260,62 +201,23 @@ The app will be available at `http://localhost:5173`.
 ### Other Scripts
 
 ```bash
-npm run build        # Production build
-npm run build:dev    # Development build
-npm run preview      # Preview production build locally
-npm run lint         # Run ESLint
->>>>>>> ea99e61 (Prepare Yunix for deployment and MCP server support)
+npm run dev        # Start web dev server
+npm run build      # Production build
+npm run build:dev  # Development build
+npm run preview    # Preview production build locally
+npm run lint       # Run ESLint
 ```
 
 ---
 
-<<<<<<< HEAD
-# Environment Variables
-
-Copy `.env.example` to `.env` and configure the required values.
-
-```env
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-AI_API_KEY=
-```
-
-> **Never commit your `.env` file.**
-
----
-
-# Subscription Plans
-
-| Feature | Free | Starter | Pro |
-| --- | :---: | :---: | :---: |
-| Dashboard | ✅ | ✅ | ✅ |
-| Trade Journal | ✅ | ✅ | ✅ |
-| Trade Management | ✅ | ✅ | ✅ |
-| Analytics | ✅ | ✅ | ✅ |
-| Economic Calendar | ✅ | ✅ | ✅ |
-| AI Chat | ✅ | ✅ | ✅ |
-| Certificates | ✅ | ✅ | ✅ |
-| Backtesting | ❌ | ✅ | ✅ |
-| Screenshot Sharing | ❌ | ✅ | ✅ |
-| Certificate Printing | ❌ | ✅ | ✅ |
-| AI Image Analysis | ❌ | ✅ | ✅ |
-| Trading Platform Integration | ❌ | ❌ | ✅ |
-
----
-
-# Deployment
-
-The application supports deployment on modern cloud platforms.
-
-1. Push your repository.
-2. Configure the required environment variables.
-3. Build and deploy the application.
-
-For mobile deployment:
-=======
 ## Environment Variables
 
 Copy `.env.example` to `.env` and populate the following:
+
+<details>
+<summary><strong>Show environment variable template</strong></summary>
+
+<br />
 
 ```env
 # Supabase
@@ -328,6 +230,8 @@ VITE_GOOGLE_AI_API_KEY=your-gemini-api-key
 # Telegram Bot (for OTP auth)
 TELEGRAM_BOT_TOKEN=your-telegram-bot-token
 ```
+
+</details>
 
 > **Never commit `.env` files.** The pre-commit hook will block this automatically.
 
@@ -364,7 +268,10 @@ Yunix uses three user roles:
 | `staff` | Full access to all features, bypasses plan restrictions |
 | `ceo` | Full access + ability to toggle platform features globally |
 
-### Assigning Roles
+<details>
+<summary><strong>Show SQL role assignment</strong></summary>
+
+<br />
 
 ```sql
 -- Get the user's ID
@@ -376,6 +283,8 @@ VALUES ('USER_ID_HERE', 'admin');
 ```
 
 For full details on the feature access system, see [FEATURE_ACCESS_SYSTEM.md](./FEATURE_ACCESS_SYSTEM.md).
+
+</details>
 
 ---
 
@@ -414,6 +323,11 @@ For full details on the feature access system, see [FEATURE_ACCESS_SYSTEM.md](./
 
 ## Database Schema
 
+<details>
+<summary><strong>Show core tables</strong></summary>
+
+<br />
+
 ### Core Tables
 
 **`user_roles`** — Maps users to roles (`user`, `admin`)
@@ -427,6 +341,8 @@ For full details on the feature access system, see [FEATURE_ACCESS_SYSTEM.md](./
 All tables use Row Level Security (RLS). A security-definer function `public.has_role(_user_id, _role)` is used to safely check roles without triggering RLS recursion.
 
 Database schema is fully versioned under `supabase/migrations/`.
+
+</details>
 
 ---
 
@@ -448,43 +364,15 @@ A `wrangler.jsonc` configuration is included for Cloudflare Workers deployment.
 ### Mobile (Capacitor)
 
 The project supports iOS and Android builds via Capacitor:
->>>>>>> ea99e61 (Prepare Yunix for deployment and MCP server support)
 
 ```bash
 npm run build
 npx cap sync
-<<<<<<< HEAD
-=======
 npx cap open ios     # or android
->>>>>>> ea99e61 (Prepare Yunix for deployment and MCP server support)
 ```
 
 ---
 
-<<<<<<< HEAD
-# Contributing
-
-1. Fork the repository.
-2. Create a feature branch.
-
-```bash
-git checkout -b feature/your-feature
-```
-
-3. Commit your changes.
-4. Push your branch.
-5. Open a Pull Request.
-
-Please ensure your project passes linting before submitting:
-
-```bash
-npm run lint
-```
-
----
-
-*Built with care for traders who take discipline seriously.*
-=======
 ## Development Guidelines
 
 This project follows a structured three-phase development workflow:
@@ -508,5 +396,8 @@ Please ensure your changes pass linting (`npm run lint`) before submitting.
 
 ---
 
+<div align="center">
+
 *Built with care for traders who take discipline seriously.*
->>>>>>> ea99e61 (Prepare Yunix for deployment and MCP server support)
+
+</div>
