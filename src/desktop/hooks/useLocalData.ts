@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
+import { migrateLocalDoc } from "../lib/migrations";
 
 export interface LocalDoc {
   schema_version: 1;
@@ -100,7 +101,8 @@ export const useLocalData = () => {
     setError(null);
     try {
       const [doc, recovery] = await invoke<[LocalDoc, RecoveryStatus]>("load_data");
-      const result: LoadLocalDataResult = { doc, recovery };
+      const migrated = migrateLocalDoc(doc) as LocalDoc;
+      const result: LoadLocalDataResult = { doc: migrated, recovery };
       setData(result);
       return result;
     } catch (err) {

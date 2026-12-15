@@ -17,6 +17,17 @@ export interface Trade {
   tags: string[];
   createdAt: number;
   updatedAt: number;
+  // Stage 1 (optional, backward-compatible)
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  session?: string;
+  emotion?: string;
+  confidence?: number | null; // 1-5
+  followedRules?: boolean | null;
+  reviewNote?: string;
+  screenshots?: string[];
+  // Stage 2
+  accountId?: string | null;
 }
 
 export interface TradeFormValues {
@@ -32,6 +43,15 @@ export interface TradeFormValues {
   setup: string;
   notes: string;
   tags: string;
+  stopLoss: string;
+  takeProfit: string;
+  session: string;
+  emotion: string;
+  confidence: string;
+  followedRules: "yes" | "no" | "";
+  reviewNote: string;
+  screenshots: string;
+  accountId: string;
 }
 
 export function createId(): string {
@@ -76,27 +96,125 @@ export function deriveResult(pnl: number | null): TradeResult {
   return "breakeven";
 }
 
+function pick(raw: Record<string, unknown>, keys: string[]): unknown {
+  // direct match first
+  for (const k of keys) {
+    if (k in raw && raw[k] !== undefined && raw[k] !== null && raw[k] !== "") return raw[k];
+  }
+  // case-insensitive / normalized match (handles CSV headers like "Trade Date", "Pair")
+  const norm = (s: string) => s.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const wanted = new Set(keys.map(norm));
+  for (const [rk, rv] of Object.entries(raw)) {
+    if (rv === undefined || rv === null || rv === "") continue;
+    if (wanted.has(norm(rk))) return rv;
+  }
+  return undefined;
+}
+
+function asString(v: unknown): string | null {
+  if (typeof v === "string") {
+    const t = v.trim();
+    return t ? t : null;
+  }
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  return null;
+}
+
+function asNumber(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string") {
+    const t = v.trim().replace(/,/g, "");
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function asTags(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map((x) => asString(x)).filter((x): x is string => !!x);
+  if (typeof v === "string") return v.split(/[|,]/).map((s) => s.trim()).filter(Boolean);
+  return [];
+}
+
+function parseDateTime(v: unknown): { date: string | null; time: string | null } {
+  const s = asString(v);
+  if (!s) return { date: null, time: null };
+  // YYYY-MM-DD or YYYY-MM-DDTHH:mm...
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T\s](\d{2}:\d{2})(?::\d{2})?)?/);
+  if (m) return { date: m[1], time: m[2] ?? null };
+  // Try Date parse as fallback
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    };
+  }
+  return { date: null, time: null };
+}
+
+function normalizeDirection(v: unknown): TradeDirection {
+  const s = asString(v)?.toLowerCase();
+  if (!s) return "long";
+  if (["short", "sell", "s", "bear", "bearish"].includes(s)) return "short";
+  return "long"; // long/buy/l/bull/bullish/default
+}
+
 export function normalizeTrade(raw: unknown): Trade | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  const id = typeof r.id === "string" && r.id ? r.id : createId();
-  const date = typeof r.date === "string" && r.date ? r.date : todayISO();
-  const time = typeof r.time === "string" ? r.time : "";
-  const symbol = typeof r.symbol === "string" ? r.symbol : "";
-  const direction: TradeDirection = r.direction === "short" ? "short" : "long";
-  const num = (v: unknown): number | null =>
-    typeof v === "number" && Number.isFinite(v) ? v : null;
-  const entryPrice = num(r.entryPrice);
-  const exitPrice = num(r.exitPrice);
-  const size = num(r.size);
-  const fees = num(r.fees);
-  const pnl = num(r.pnl);
-  const setup = typeof r.setup === "string" ? r.setup : "";
-  const notes = typeof r.notes === "string" ? r.notes : "";
-  const tags = Array.isArray(r.tags) ? r.tags.filter((x): x is string => typeof x === "string") : [];
-  const createdAt = typeof r.createdAt === "number" ? r.createdAt : Date.now();
-  const updatedAt = typeof r.updatedAt === "number" ? r.updatedAt : createdAt;
-  return { id, date, time, symbol, direction, entryPrice, exitPrice, size, fees, pnl, setup, notes, tags, createdAt, updatedAt };
+
+  const symbol = asString(pick(r, ["symbol", "pair", "ticker", "instrument", "asset", "market"])) ?? "";
+  const dt = parseDateTime(pick(r, ["date", "trade_date", "open_date", "close_date", "open_time", "close_time", "created_at", "timestamp", "datetime"]));
+  const time = asString(pick(r, ["time", "trade_time"])) ?? dt.time ?? "";
+  const date = dt.date ?? todayISO();
+
+  const direction = normalizeDirection(pick(r, ["direction", "side", "trade_type", "type", "position"]));
+  const entryPrice = asNumber(pick(r, ["entryPrice", "entry_price", "openPrice", "open_price", "entry", "open", "price"]));
+  const exitPrice = asNumber(pick(r, ["exitPrice", "exit_price", "closePrice", "close_price", "close", "exit"]));
+  const size = asNumber(pick(r, ["size", "volume", "qty", "quantity", "lot", "lots", "position_size", "units"]));
+  const fees = asNumber(pick(r, ["fees", "commission", "swap", "fee", "commissions"]));
+  let pnl = asNumber(pick(r, ["pnl", "profit", "pl", "net_pnl", "netPnl", "realised_pnl", "realized_pnl", "p_l"]));
+
+  // If no explicit pnl but we have prices+size, compute it.
+  if (pnl == null) {
+    pnl = computePnl({ direction, entryPrice, exitPrice, size, fees });
+  }
+
+  const setup = asString(pick(r, ["setup", "strategy", "playbook", "system"])) ?? "";
+  const notes = asString(pick(r, ["notes", "comment", "note", "description", "journal"])) ?? "";
+  const tags = asTags(pick(r, ["tags", "mistake_tags", "labels"]));
+
+  const stopLoss = asNumber(pick(r, ["stopLoss", "stop_loss", "sl"]));
+  const takeProfit = asNumber(pick(r, ["takeProfit", "take_profit", "tp"]));
+  const session = asString(pick(r, ["session", "trading_session", "market_session"])) ?? "";
+  const emotion = asString(pick(r, ["emotion", "mood", "emotion_tag"])) ?? "";
+  const confidenceRaw = asNumber(pick(r, ["confidence", "confidence_rating"]));
+  const confidence = confidenceRaw == null ? null : Math.min(5, Math.max(1, Math.round(confidenceRaw)));
+  const followedRulesRaw = pick(r, ["followedRules", "followed_rules", "rule_followed", "rules_followed"]);
+  const followedRules = typeof followedRulesRaw === "boolean" ? followedRulesRaw
+    : typeof followedRulesRaw === "string" ? (["yes", "true", "1"].includes(followedRulesRaw.toLowerCase()) ? true : ["no", "false", "0"].includes(followedRulesRaw.toLowerCase()) ? false : null)
+    : null;
+  const reviewNote = asString(pick(r, ["reviewNote", "review_note", "post_trade_review", "reflection"])) ?? "";
+  const screenshots = asTags(pick(r, ["screenshots", "screenshot_paths", "images", "image_paths"]));
+  const accountId = asString(pick(r, ["accountId", "account_id"])) ?? null;
+
+  const createdAt = asNumber(pick(r, ["createdAt", "created_at"])) ?? Date.now();
+  const updatedAt = asNumber(pick(r, ["updatedAt", "updated_at"])) ?? createdAt;
+  const id = asString(pick(r, ["id", "trade_id", "uuid"])) ?? createId();
+
+  // Reject rows that carry no meaningful trade signal (prevents fake blank imports).
+  const hasSignal = Boolean(
+    symbol ||
+    asString(pick(r, ["date", "trade_date", "open_date", "close_date", "open_time", "close_time", "created_at", "timestamp", "datetime"])) ||
+    pnl != null || entryPrice != null || exitPrice != null || size != null ||
+    setup || notes || tags.length > 0
+  );
+  if (!hasSignal) return null;
+
+  return { id, date, time, symbol, direction, entryPrice, exitPrice, size, fees, pnl, setup, notes, tags, createdAt, updatedAt, stopLoss, takeProfit, session, emotion, confidence, followedRules, reviewNote, screenshots, accountId };
 }
 
 export function normalizeTrades(raw: unknown): Trade[] {
@@ -105,7 +223,7 @@ export function normalizeTrades(raw: unknown): Trade[] {
 }
 
 export function tradeToForm(t: Trade): TradeFormValues {
-  const s = (v: number | null) => (v == null ? "" : String(v));
+  const s = (v: number | null | undefined) => (v == null ? "" : String(v));
   return {
     date: t.date,
     time: t.time,
@@ -119,6 +237,15 @@ export function tradeToForm(t: Trade): TradeFormValues {
     setup: t.setup,
     notes: t.notes,
     tags: t.tags.join(", "),
+    stopLoss: s(t.stopLoss),
+    takeProfit: s(t.takeProfit),
+    session: t.session ?? "",
+    emotion: t.emotion ?? "",
+    confidence: s(t.confidence),
+    followedRules: t.followedRules == null ? "" : t.followedRules ? "yes" : "no",
+    reviewNote: t.reviewNote ?? "",
+    screenshots: (t.screenshots ?? []).join("\n"),
+    accountId: t.accountId ?? "",
   };
 }
 
@@ -136,6 +263,15 @@ export function emptyForm(): TradeFormValues {
     setup: "",
     notes: "",
     tags: "",
+    stopLoss: "",
+    takeProfit: "",
+    session: "",
+    emotion: "",
+    confidence: "",
+    followedRules: "",
+    reviewNote: "",
+    screenshots: "",
+    accountId: "",
   };
 }
 
@@ -154,6 +290,7 @@ export function formToTrade(form: TradeFormValues, existing?: Trade): Trade {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+  const confidenceNum = toNum(form.confidence);
   return {
     id: existing?.id ?? createId(),
     date: form.date || todayISO(),
@@ -170,6 +307,15 @@ export function formToTrade(form: TradeFormValues, existing?: Trade): Trade {
     tags,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
+    stopLoss: toNum(form.stopLoss),
+    takeProfit: toNum(form.takeProfit),
+    session: form.session.trim(),
+    emotion: form.emotion.trim(),
+    confidence: confidenceNum == null ? null : Math.min(5, Math.max(1, Math.round(confidenceNum))),
+    followedRules: form.followedRules === "yes" ? true : form.followedRules === "no" ? false : null,
+    reviewNote: form.reviewNote.trim(),
+    screenshots: form.screenshots.split(/[\n,]/).map((s) => s.trim()).filter(Boolean),
+    accountId: form.accountId.trim() || null,
   };
 }
 

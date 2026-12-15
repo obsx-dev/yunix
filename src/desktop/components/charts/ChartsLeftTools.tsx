@@ -1,5 +1,16 @@
 ﻿import React from "react";
-import { Crosshair, Minus, TrendingUp, Eraser } from "lucide-react";
+import {
+  Crosshair,
+  Minus,
+  TrendingUp,
+  Eraser,
+  GitBranch,
+  Scaling,
+  Square,
+  Ruler,
+  Magnet,
+  Lock,
+} from "lucide-react";
 import type { DrawingTool } from "../../lib/marketTypes";
 
 interface Props {
@@ -7,18 +18,34 @@ interface Props {
   onSelectTool: (tool: DrawingTool) => void;
   onClear: () => void;
   drawingCount: number;
+  magnet?: boolean;
+  onToggleMagnet?: () => void;
+  locked?: boolean;
+  onToggleLock?: () => void;
 }
 
 const TOOLS: { id: DrawingTool; label: string; icon: React.ElementType }[] = [
-  { id: "crosshair", label: "Crosshair", icon: Crosshair },
-  { id: "hline", label: "Horizontal line", icon: Minus },
+  { id: "crosshair", label: "Crosshair / Select", icon: Crosshair },
   { id: "trendline", label: "Trendline", icon: TrendingUp },
+  { id: "hline", label: "Horizontal line", icon: Minus },
+  { id: "fib", label: "Fib retracement", icon: GitBranch },
+  { id: "risk_reward", label: "Long/Short risk-reward", icon: Scaling },
+  { id: "rectangle", label: "Rectangle / Zone", icon: Square },
+  { id: "measure", label: "Measure", icon: Ruler },
 ];
 
-export default function ChartsLeftTools({ activeTool, onSelectTool, onClear, drawingCount }: Props) {
+export default function ChartsLeftTools({
+  activeTool,
+  onSelectTool,
+  onClear,
+  drawingCount,
+  magnet = false,
+  onToggleMagnet,
+  locked = false,
+  onToggleLock,
+}: Props) {
   return (
-    <aside className="charts-tools" aria-label="Drawing tools">
-      <div className="charts-tools-label">Tools</div>
+    <aside className="charts-tools bt-tools-dock" aria-label="Drawing tools">
       {TOOLS.map((t) => {
         const Icon = t.icon;
         const active = activeTool === t.id;
@@ -36,19 +63,46 @@ export default function ChartsLeftTools({ activeTool, onSelectTool, onClear, dra
           </button>
         );
       })}
+
       <div className="charts-tools-sep" />
+
       <button
         type="button"
-        className="charts-tool-btn"
-        aria-label="Clear drawings"
-        title={drawingCount > 0 ? `Clear drawings (${drawingCount})` : "Clear drawings"}
+        className={`charts-tool-btn${magnet ? " active" : ""}`}
+        aria-pressed={magnet}
+        aria-label="Magnet"
+        title={magnet ? "Magnet: on" : "Magnet: off"}
+        onClick={onToggleMagnet}
+      >
+        <Magnet size={16} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={`charts-tool-btn${locked ? " active" : ""}`}
+        aria-pressed={locked}
+        aria-label="Lock drawings"
+        title={locked ? "Drawings locked" : "Lock drawings"}
+        onClick={onToggleLock}
+      >
+        <Lock size={16} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+
+      <div className="charts-tools-sep" />
+
+      <button
+        type="button"
+        className="charts-tool-btn charts-tool-danger"
+        aria-label="Delete all drawings"
+        title={drawingCount > 0 ? `Delete all drawings (${drawingCount})` : "Delete all drawings"}
         onClick={onClear}
         disabled={drawingCount === 0}
       >
         <Eraser size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
-      {activeTool === "hline" ? <div className="charts-tools-hint">Click chart to place line</div> : null}
-      {activeTool === "trendline" ? <div className="charts-tools-hint">Click two points</div> : null}
+
+      <div className="charts-tools-hint">
+        {activeTool === "hline" ? "Click chart to place" : activeTool === "trendline" ? "Click 2 points" : activeTool === "crosshair" ? "" : "Tool selected"}
+      </div>
     </aside>
   );
 }

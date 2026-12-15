@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Star } from 'lucide-react';
@@ -7,27 +7,27 @@ import ScrollReveal from './ScrollReveal';
 const testimonials = [
   {
     name: "Michael Chen",
-    role: "FTMO Funded Trader · $100K Account",
+    role: "FTMO Funded Trader Â· $100K Account",
     initials: "MC",
-    quote: "I passed my FTMO challenge after 3 failed attempts. The AI pinpointed my Friday afternoon losses — I stopped trading that session and my win rate jumped 12% overnight.",
+    quote: "I passed my FTMO challenge after 3 failed attempts. The AI pinpointed my Friday afternoon losses â€” I stopped trading that session and my win rate jumped 12% overnight.",
     rating: 5,
     gradient: "from-primary to-orange-600"
   },
   {
     name: "Sarah Williams",
-    role: "Day Trader · 4 Years Experience",
+    role: "Day Trader Â· 4 Years Experience",
     initials: "SW",
-    quote: "YUNIX is the only journal that actually tells me what to do differently. The backtesting replays blew my mind — I found an edge I didn't even know I had.",
+    quote: "YUNIX is the only journal that actually tells me what to do differently. The backtesting replays blew my mind â€” I found an edge I didn't even know I had.",
     rating: 5,
-    gradient: "from-blue-500 to-purple-500"
+    gradient: "from-orange-500 to-amber-500"
   },
   {
     name: "David Rodriguez",
-    role: "Swing Trader · Forex + Indices",
+    role: "Swing Trader Â· Forex + Indices",
     initials: "DR",
     quote: "I came from Tradezella. There's no comparison. The analytics are on another level, the courses are genuinely useful and the UI is beautiful. Worth every penny.",
     rating: 5,
-    gradient: "from-green-500 to-emerald-600"
+    gradient: "from-amber-500 to-primary"
   }
 ];
 
@@ -92,3 +92,4 @@ function TestimonialCard({ testimonial }: TestimonialCardProps) {
     </Card>
   );
 }
+

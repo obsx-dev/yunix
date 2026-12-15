@@ -1,11 +1,11 @@
-import React from 'react';
+﻿import React from 'react';
 import { TrendingUp, TrendingDown, DollarSign, Target, Award, Plus, Flame, Calendar, Wallet } from 'lucide-react';
 
 export default function DashboardMockup() {
   return (
     <div className="relative bg-card border border-border rounded-3xl overflow-hidden shadow-2xl shadow-primary/10">
       {/* Gradient border effect */}
-      <div className="absolute inset-0 rounded-3xl bg-gradient-to-b from-primary/30 via-blue-500/20 to-transparent opacity-50 pointer-events-none" />
+      <div className="absolute inset-0 rounded-3xl bg-gradient-to-b from-primary/30 via-primary/10 to-transparent opacity-50 pointer-events-none" />
       
       <div className="relative">
         {/* Top bar - Browser chrome */}
@@ -62,25 +62,25 @@ export default function DashboardMockup() {
             <div className="flex items-center gap-4 text-xs overflow-x-auto scrollbar-hide">
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-mono font-semibold text-foreground">EUR/USD</span>
-                <span className="font-mono text-green-500">1.0854 ▲</span>
+                <span className="font-mono text-green-500">1.0854 â–²</span>
                 <span className="text-[10px] text-muted-foreground">+0.12%</span>
               </div>
               <div className="w-px h-4 bg-border shrink-0" />
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-mono font-semibold text-foreground">USD/JPY</span>
-                <span className="font-mono text-red-500">149.72 ▼</span>
+                <span className="font-mono text-red-500">149.72 â–¼</span>
                 <span className="text-[10px] text-muted-foreground">-0.08%</span>
               </div>
               <div className="w-px h-4 bg-border shrink-0" />
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-mono font-semibold text-foreground">XAU/USD</span>
-                <span className="font-mono text-green-500">2,685.80 ▲</span>
+                <span className="font-mono text-green-500">2,685.80 â–²</span>
                 <span className="text-[10px] text-muted-foreground">+0.46%</span>
               </div>
               <div className="w-px h-4 bg-border shrink-0" />
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-mono font-semibold text-foreground">NAS100</span>
-                <span className="font-mono text-green-500">19,842 ▲</span>
+                <span className="font-mono text-green-500">19,842 â–²</span>
                 <span className="text-[10px] text-muted-foreground">+0.82%</span>
               </div>
             </div>
@@ -296,3 +296,4 @@ function PropFirmCard({ name, type, balance, equity, profit }: {
     </div>
   );
 }
+

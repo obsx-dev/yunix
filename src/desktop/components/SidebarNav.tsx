@@ -6,9 +6,13 @@ import {
   Settings,
   Import,
   CandlestickChart,
+  Wallet,
+  Award,
+  GraduationCap,
+  Trophy,
 } from "lucide-react";
 
-export type NavPage = "dashboard" | "backtest" | "trade-journal" | "analytics" | "settings" | "import-export";
+export type NavPage = "dashboard" | "backtest" | "trade-journal" | "analytics" | "accounts" | "leaderboard" | "certificates" | "courses" | "settings" | "import-export";
 
 interface NavItem {
   id: NavPage;
@@ -21,6 +25,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: "backtest", label: "Backtest", icon: CandlestickChart },
   { id: "trade-journal", label: "Trade journal", icon: BookOpen },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "accounts", label: "Accounts", icon: Wallet },
+  { id: "leaderboard", label: "Leaderboard", icon: Trophy },
+  { id: "certificates", label: "Certificates", icon: Award },
+  { id: "courses", label: "Courses", icon: GraduationCap },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "import-export", label: "Import / Export", icon: Import },
 ];

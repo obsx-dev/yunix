@@ -8,6 +8,7 @@ import {
   type RecoveryError,
 } from "../hooks/useLocalData";
 import { normalizeTrades, type Trade } from "../lib/tradeTypes";
+import { normalizeAccounts, type TradingAccount } from "../lib/accounts";
 import { useMarketWorkspace } from "../hooks/useMarketWorkspace";
 import DashboardPage from "../pages/DashboardPage";
 import BacktestPage from "../pages/BacktestPage";
@@ -15,7 +16,13 @@ import TradeJournalPage from "../pages/TradeJournalPage";
 import AnalyticsPage from "../pages/AnalyticsPage";
 import SettingsPage from "../pages/SettingsPage";
 import ImportExportPage from "../pages/ImportExportPage";
+import AccountsPage from "../pages/AccountsPage";
+import AccountOverviewPage from "../pages/AccountOverviewPage";
+import CertificatesPage from "../pages/CertificatesPage";
+import CoursesPage from "../pages/CoursesPage";
+import LeaderboardPage from "../pages/LeaderboardPage";
 import UpdateNotification from "./UpdateNotification";
+import { showConfirmCard } from "@/lib/uiDialogs";
 import {
   checkForUpdate,
   downloadAndInstallUpdate,
@@ -58,13 +65,15 @@ function defaultDoc(): LocalDoc {
   };
 }
 
-function docWithTrades(base: LocalDoc | null, trades: Trade[]): LocalDoc {
+function docWithPatch(base: LocalDoc | null, patch: Partial<LocalDoc> & Record<string, unknown>): LocalDoc {
   const now = Date.now();
   const src = base ?? defaultDoc();
   return {
     ...src,
+    ...patch,
     schema_version: 1,
-    trades,
+    trades: (patch.trades as Trade[] | undefined) ?? src.trades ?? [],
+    settings: (patch.settings as Record<string, unknown> | undefined) ?? src.settings ?? {},
     metadata: {
       created_at: src.metadata?.created_at ?? now,
       updated_at: now,
@@ -170,10 +179,13 @@ function PageBanner({ children }: { children: React.ReactNode }) {
 
 export default function DesktopShell() {
   const [currentPage, setCurrentPage] = useState<NavPage>("dashboard");
+  const [accountOverviewId, setAccountOverviewId] = useState<string | null>(null);
   const [isLocal] = useState(() => isTauri());
   const [isSaving, setIsSaving] = useState(false);
   const { data, error, isLoading, loadLocalData, saveLocalData } = useLocalData();
   const market = useMarketWorkspace();
+  const dataRef = useRef(data);
+  useEffect(() => { dataRef.current = data; }, [data]);
 
   // Update check (non-blocking, once per interval, no repeated same-version nag)
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
@@ -200,10 +212,13 @@ export default function DesktopShell() {
 
   // Local in-memory trades for browser preview mode; in Tauri we source from loaded doc.
   const [localTrades, setLocalTrades] = useState<Trade[]>([]);
+  const [localAccounts, setLocalAccounts] = useState<TradingAccount[]>([]);
 
   // When Tauri data loads, keep a normalized view.
   const tauriTrades = useMemo(() => normalizeTrades(data?.doc?.trades), [data]);
+  const tauriAccounts = useMemo(() => normalizeAccounts((data?.doc as unknown as { accounts?: unknown })?.accounts), [data]);
   const trades = isLocal ? tauriTrades : localTrades;
+  const accounts = isLocal ? tauriAccounts : localAccounts;
 
   useEffect(() => {
     // no-op; keeps hook deps honest when switching modes during dev
@@ -216,7 +231,26 @@ export default function DesktopShell() {
     }
     setIsSaving(true);
     try {
-      const nextDoc = docWithTrades(data?.doc ?? null, nextTrades);
+      const base = dataRef.current?.doc ?? data?.doc ?? null;
+      const nextDoc = docWithPatch(base, { trades: nextTrades } as Partial<LocalDoc>);
+      dataRef.current = { ...(dataRef.current ?? { source: "local" as const, doc: nextDoc }), doc: nextDoc } as LoadLocalDataResult;
+      await saveLocalData(nextDoc);
+      await loadLocalData();
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isLocal, data, saveLocalData, loadLocalData]);
+
+  const persistAccounts = useCallback(async (nextAccounts: TradingAccount[]) => {
+    if (!isLocal) {
+      setLocalAccounts(nextAccounts);
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const base = dataRef.current?.doc ?? data?.doc ?? null;
+      const nextDoc = docWithPatch(base, { accounts: nextAccounts } as unknown as Partial<LocalDoc>);
+      dataRef.current = { ...(dataRef.current ?? { source: "local" as const, doc: nextDoc }), doc: nextDoc } as LoadLocalDataResult;
       await saveLocalData(nextDoc);
       await loadLocalData();
     } finally {
@@ -239,9 +273,13 @@ export default function DesktopShell() {
 
   const handleUpdateNow = async () => {
     if (!updateResult || updateResult.status !== "available") return;
-    const confirmed = window.confirm(
-      `Install Yunix v${updateResult.info.availableVersion ?? "update"} now?\n\nThe update will be downloaded, verified, and installed. Yunix may restart. Your journal, backtest sessions, and settings will be preserved.`
-    );
+    const confirmed = await showConfirmCard({
+      title: "Install update",
+      message: `Install Yunix v${updateResult.info.availableVersion ?? "update"} now?\n\nThe update will be downloaded, verified, and installed. Yunix may restart. Your journal, backtest sessions, and settings will be preserved.`,
+      confirmText: "Install update",
+      cancelText: "Not now",
+      variant: "primary",
+    });
     if (!confirmed) return;
     setUpdateInstalling(true);
     setUpdateProgress(null);
@@ -300,6 +338,14 @@ export default function DesktopShell() {
         return <TradeJournalPage trades={trades} onSave={persistTrades} saving={isSaving} canPersist={isLocal} />;
       case "analytics":
         return <AnalyticsPage trades={trades} />;
+      case "accounts":
+        return <AccountsPage accounts={accounts} trades={trades} onSave={persistAccounts} onSaveTrades={persistTrades} saving={isSaving} canPersist={isLocal} onOpenOverview={(id) => setAccountOverviewId(id)} onNavigate={(p) => setCurrentPage(p)} />;
+      case "leaderboard":
+        return <LeaderboardPage trades={trades} accounts={accounts} />;
+      case "certificates":
+        return <CertificatesPage />;
+      case "courses":
+        return <CoursesPage />;
       case "settings":
         return (
           <SettingsPage
@@ -323,9 +369,34 @@ export default function DesktopShell() {
     ? `Downloading: ${formatBytes(updateProgress.downloaded)}${updateProgress.total ? ` / ${formatBytes(updateProgress.total)}` : ""}`
     : null;
 
+  const overviewAccount = currentPage === "accounts" && accountOverviewId ? accounts.find((a) => a.id === accountOverviewId) ?? null : null;
+
+  if (overviewAccount) {
+    return (
+      <div className="desktop-root ynx-detail-root">
+        <AccountOverviewPage
+          account={overviewAccount}
+          accounts={accounts}
+          trades={trades}
+          onBack={() => setAccountOverviewId(null)}
+          onSaveAccount={async (next) => {
+            await persistAccounts(accounts.map((a) => (a.id === next.id ? next : a)));
+          }}
+          onDeleteAccount={async (id) => {
+            await persistAccounts(accounts.filter((a) => a.id !== id));
+            setAccountOverviewId(null);
+          }}
+          onRefresh={handleRetryLoad}
+          isLocal={isLocal}
+          saving={isSaving}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="desktop-root app-shell">
-      <SidebarNav currentPage={currentPage} onNavigate={setCurrentPage} isLocal={isLocal} />
+      <SidebarNav currentPage={currentPage} onNavigate={(p) => { setAccountOverviewId(null); setCurrentPage(p); }} isLocal={isLocal} />
       <div className="main-col">
         <div className="page-scroll">
           {showUpdateNotification && updateResult ? (

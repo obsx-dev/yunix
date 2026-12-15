@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -74,8 +75,8 @@ export function DiscountCodesControl() {
 
       if (error) throw error;
       setCodes(data || []);
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -169,15 +170,16 @@ export function DiscountCodesControl() {
 
       setShowDialog(false);
       loadCodes();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (item: DiscountCode) => {
-    if (!confirm(`Delete discount code "${item.code}"?`)) return;
+    const ok = await showConfirmCard({ title: 'Delete discount code', message: `Delete discount code "${item.code}"?`, confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
@@ -188,8 +190,8 @@ export function DiscountCodesControl() {
       if (error) throw error;
       toast({ title: 'Deleted', description: 'Discount code removed' });
       loadCodes();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 
@@ -202,8 +204,8 @@ export function DiscountCodesControl() {
 
       if (error) throw error;
       loadCodes();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 

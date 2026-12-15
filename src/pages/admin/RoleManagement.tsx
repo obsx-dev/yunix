@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useStaffPermissions, StaffPermissions, permissionLabels, permissionGroups } from '@/hooks/useStaffPermissions';
@@ -162,10 +163,10 @@ export default function RoleManagement() {
       setIsAddDialogOpen(false);
       setNewRole({ name: '', description: '', permissions: { ...defaultPermissions } });
       loadRoles();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }
@@ -194,10 +195,10 @@ export default function RoleManagement() {
       setIsEditDialogOpen(false);
       setSelectedRole(null);
       loadRoles();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }
@@ -213,7 +214,8 @@ export default function RoleManagement() {
       return;
     }
 
-    if (!confirm('Are you sure you want to delete this role?')) return;
+    const ok = await showConfirmCard({ title: 'Delete role', message: 'Are you sure you want to delete this role?', confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
@@ -229,10 +231,10 @@ export default function RoleManagement() {
       });
 
       loadRoles();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }

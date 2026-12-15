@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+﻿import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useNavigate, Link } from "react-router-dom";
@@ -50,9 +50,9 @@ const features = [
 ];
 
 const stats = [
-  { value: "10K+", label: "Active Traders" },
-  { value: "500K+", label: "Trades Analyzed" },
-  { value: "98%", label: "Success Rate" }
+  { value: "60+", label: "Active Traders" },
+  { value: "Local-first", label: "Your data stays on device" },
+  { value: "Private", label: "No data harvesting" }
 ];
 
 export default function Landing() {
@@ -123,7 +123,7 @@ export default function Landing() {
             </h1>
             
             <p className="text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto mb-10 leading-relaxed">
-              Join hundreds of disciplined traders who trust YUNIX to track, analyze, and master their trading journey with AI-powered insights.
+              Join traders building discipline with YUNIX to track, analyze, and master their trading journey with AI-powered insights.
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
@@ -192,7 +192,7 @@ export default function Landing() {
                 Ready to Transform Your Trading?
               </h2>
               <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-                Join thousands of successful traders who use YUNIX to track, analyze, 
+                Use YUNIX to track, analyze, 
                 and improve their trading performance every day.
               </p>
               <Button 
@@ -306,7 +306,7 @@ export default function Landing() {
           {/* Copyright */}
           <div className="pt-8 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
-              © 2025 YUNIX. All rights reserved. | Developed by{" "}
+              Â© 2025 YUNIX. All rights reserved. | Developed by{" "}
               <a 
                 href="https://obsan2021.github.io/clover-digital/" 
                 target="_blank" 
@@ -322,3 +322,4 @@ export default function Landing() {
     </div>
   );
 }
+

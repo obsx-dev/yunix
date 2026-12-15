@@ -55,6 +55,7 @@ fn base_request() -> HistoricalRequest {
         start_time_utc: None,
         end_time_utc: None,
         limit: Some(2),
+        category: None,
     }
 }
 

@@ -4,12 +4,14 @@
 #[serde(rename_all = "snake_case")]
 pub enum ProviderId {
     Binance,
+    Bybit,
 }
 
 impl ProviderId {
     pub fn as_str(&self) -> &'static str {
         match self {
             ProviderId::Binance => "binance",
+            ProviderId::Bybit => "bybit",
         }
     }
 }
@@ -97,6 +99,8 @@ pub struct HistoricalRequest {
     pub end_time_utc: Option<i64>,
     /// Optional max bars requested by caller (provider may clamp).
     pub limit: Option<u32>,
+    /// Optional market category (e.g. "linear" or "spot" for Bybit).
+    pub category: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

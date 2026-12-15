@@ -2,9 +2,18 @@
 
 export type MarketTimeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1D";
 export type AssetClass = "crypto" | "forex" | "commodity" | "equity";
-export type ProviderId = "binance";
+export type ProviderId = "binance" | "bybit";
 export type DataFreshness = "historical" | "delayed" | "realtime" | "unknown";
-export type DrawingTool = "crosshair" | "hline" | "trendline";
+export type DrawingTool =
+  | "crosshair"
+  | "hline"
+  | "trendline"
+  | "fib"
+  | "risk_reward"
+  | "rectangle"
+  | "measure"
+  | "magnet"
+  | "lock";
 
 export interface HLineDrawing {
   id: string;
@@ -69,6 +78,7 @@ export interface HistoricalRequest {
   startTimeUtc?: number | null;
   endTimeUtc?: number | null;
   limit?: number | null;
+  category?: "spot" | "linear" | "inverse" | null;
 }
 
 export interface HistoricalSeries {
@@ -90,7 +100,18 @@ export interface ProviderError {
   retryAfterMs?: number | null;
 }
 
-export const DEFAULT_MARKET_SYMBOLS = ["BTCUSDT", "ETHUSDT"] as const;
+export const DEFAULT_MARKET_SYMBOLS = [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT",
+  "XRPUSDT",
+  "BNBUSDT",
+  "LINKUSDT",
+  "AVAXUSDT",
+  "DOGEUSDT",
+  "ADAUSDT",
+  "TONUSDT",
+] as const;
 
 export const TIMEFRAME_OPTIONS: { value: MarketTimeframe; label: string }[] = [
   { value: "1m", label: "1m" },

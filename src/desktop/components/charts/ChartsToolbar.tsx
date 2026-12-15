@@ -20,6 +20,8 @@ interface Props {
   onRangeStartChange?: (v: string) => void;
   onRangeEndChange?: (v: string) => void;
   provider: ProviderCapability | null;
+  providers?: ProviderCapability[];
+  onProviderChange?: (id: ProviderCapability["id"]) => void;
   statusLabel: string;
   statusState: string;
   watchlistOpen: boolean;
@@ -35,7 +37,7 @@ export default function ChartsToolbar(props: Props) {
     timeframe, onTimeframeChange,
     chartType, onChartTypeChange,
     rangeStart, rangeEnd, onRangeStartChange, onRangeEndChange,
-    provider, statusLabel, statusState,
+    provider, providers, onProviderChange, statusLabel, statusState,
     watchlistOpen, onToggleWatchlist,
     onLoad, loading, canLoad,
   } = props;
@@ -43,6 +45,14 @@ export default function ChartsToolbar(props: Props) {
   return (
     <div className="charts-toolbar">
       <div className="charts-toolbar-left">
+        {providers && providers.length > 1 && (
+          <label className="charts-toolbar-field">
+            <span className="field-label">Provider</span>
+            <select className="input market-select" value={provider?.id ?? ""} onChange={(e) => onProviderChange?.(e.target.value)} aria-label="Provider">
+              {providers.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+            </select>
+          </label>
+        )}
         <label className="charts-toolbar-field">
           <span className="field-label">Symbol</span>
           <select className="input market-select" value={symbol} onChange={(e) => onSymbolChange(e.target.value)} aria-label="Symbol">

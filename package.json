@@ -17,7 +17,9 @@
     "tauri:build:dev": "tauri build --debug",
     "tauri:build:release": "tauri build --config \"{\\\"bundle\\\":{\\\"createUpdaterArtifacts\\\":true}}\"",
     "release:desktop": "npm run build:desktop && npm run tauri:build",
-    "release:desktop:signed": "npm run build:desktop && npm run tauri:build:release"
+    "release:desktop:signed": "npm run build:desktop && npm run tauri:build:release",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
@@ -124,6 +126,7 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.38.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
   }
 }

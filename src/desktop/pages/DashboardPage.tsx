@@ -2,6 +2,7 @@
 import { ArrowRight, Plus } from "lucide-react";
 import type { Trade } from "../lib/tradeTypes";
 import { deriveResult, formatMoney } from "../lib/tradeTypes";
+import { computeTradeStats } from "../lib/metrics";
 import type { NavPage } from "../components/SidebarNav";
 import EquityChart from "../components/EquityChart";
 
@@ -17,28 +18,9 @@ function toneFor(value: number | null): string {
 }
 
 export default function DashboardPage({ trades, onNavigate, storagePathHint }: Props) {
-  const stats = useMemo(() => {
-    const closed = trades.filter((t) => t.pnl != null);
-    const wins = closed.filter((t) => (t.pnl ?? 0) > 0);
-    const losses = closed.filter((t) => (t.pnl ?? 0) < 0);
-    const net = closed.reduce((s, t) => s + (t.pnl ?? 0), 0);
-    const grossWin = wins.reduce((s, t) => s + (t.pnl ?? 0), 0);
-    const grossLoss = Math.abs(losses.reduce((s, t) => s + (t.pnl ?? 0), 0));
-    const profitFactor = grossLoss > 0 ? grossWin / grossLoss : grossWin > 0 ? Infinity : null;
-    const winRate = closed.length > 0 ? (wins.length / closed.length) * 100 : null;
-    const avg = closed.length > 0 ? net / closed.length : null;
-    const best = closed.length ? Math.max(...closed.map((t) => t.pnl ?? 0)) : null;
-    const worst = closed.length ? Math.min(...closed.map((t) => t.pnl ?? 0)) : null;
-    const open = trades.filter((t) => t.pnl == null).length;
-
-    const byDate = [...closed].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`) || a.createdAt - b.createdAt);
-    let cum = 0;
-    const curve = byDate.map((t) => {
-      cum += t.pnl ?? 0;
-      return { date: t.date, value: cum, id: t.id };
-    });
-    return { closed: closed.length, wins: wins.length, losses: losses.length, net, profitFactor, winRate, avg, best, worst, open, curve };
-  }, [trades]);
+  const stats = useMemo(() => computeTradeStats(trades), [trades]);
+  const best = useMemo(() => (stats.closed.length ? Math.max(...stats.closed.map((t) => t.pnl)) : null), [stats]);
+  const worst = useMemo(() => (stats.closed.length ? Math.min(...stats.closed.map((t) => t.pnl)) : null), [stats]);
 
   const recent = useMemo(() => {
     return [...trades]
@@ -46,7 +28,7 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
       .slice(0, 8);
   }, [trades]);
 
-  const lastValue = stats.curve.length ? stats.curve[stats.curve.length - 1].value : null;
+  const lastValue = stats.equityCurve.length ? stats.equityCurve[stats.equityCurve.length - 1].value : null;
 
   return (
     <div className="page">
@@ -71,13 +53,13 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
           <div className="card stat-hero">
             <div>
               <div className="stat-label">Net P&amp;L</div>
-              <div className="stat-value" style={{ color: toneFor(stats.closed ? stats.net : null), marginTop: 10 }}>
-                {formatMoney(stats.closed ? stats.net : null)}
+              <div className="stat-value" style={{ color: toneFor(stats.closed.length ? stats.net : null), marginTop: 10 }}>
+                {formatMoney(stats.closed.length ? stats.net : null)}
               </div>
             </div>
             <div className="stat-sub">
-              {stats.closed} closed {stats.closed === 1 ? "trade" : "trades"}
-              {stats.open ? ` · ${stats.open} open` : ""}
+              {stats.closed.length} closed {stats.closed.length === 1 ? "trade" : "trades"}
+              {stats.openCount ? ` · ${stats.openCount} open` : ""}
             </div>
           </div>
 
@@ -88,7 +70,7 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
                 {stats.winRate == null ? "—" : `${stats.winRate.toFixed(1)}%`}
               </div>
               <div className="stat-sub">
-                {stats.wins}W / {stats.losses}L
+                {stats.wins.length}W / {stats.losses.length}L
               </div>
             </div>
             <div className="stat-cell">
@@ -100,10 +82,10 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
             </div>
             <div className="stat-cell">
               <div className="stat-label">Avg trade</div>
-              <div className="stat-value md" style={{ color: toneFor(stats.avg) }}>
-                {formatMoney(stats.avg)}
+              <div className="stat-value md" style={{ color: toneFor(stats.avgTrade) }}>
+                {formatMoney(stats.avgTrade)}
               </div>
-              <div className="stat-sub">{stats.open ? `${stats.open} open` : "No open trades"}</div>
+              <div className="stat-sub">{stats.openCount ? `${stats.openCount} open` : "No open trades"}</div>
             </div>
           </div>
         </div>
@@ -116,14 +98,14 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
                 {lastValue == null ? "No closed trades" : formatMoney(lastValue)}
               </div>
             </div>
-            {stats.curve.length < 2 ? (
+            {stats.equityCurve.length < 2 ? (
               <div className="empty">Log at least two closed trades to see the curve</div>
             ) : (
               <>
-                <EquityChart curve={stats.curve} />
+                <EquityChart curve={stats.equityCurve} />
                 <div className="chart-axis">
-                  <span>{stats.curve[0].date}</span>
-                  <span>{stats.curve[stats.curve.length - 1].date}</span>
+                  <span>{stats.equityCurve[0].date}</span>
+                  <span>{stats.equityCurve[stats.equityCurve.length - 1].date}</span>
                 </div>
               </>
             )}
@@ -133,10 +115,10 @@ export default function DashboardPage({ trades, onNavigate, storagePathHint }: P
             <div className="section-title">Quick stats</div>
             <div className="kv">
               {[
-                ["Best trade", formatMoney(stats.best), stats.best != null && stats.best >= 0 ? "var(--desktop-win)" : "var(--desktop-loss)"],
-                ["Worst trade", formatMoney(stats.worst), stats.worst != null && stats.worst < 0 ? "var(--desktop-loss)" : "var(--desktop-text-primary)"],
+                ["Best trade", formatMoney(best), best != null && best >= 0 ? "var(--desktop-win)" : "var(--desktop-loss)"],
+                ["Worst trade", formatMoney(worst), worst != null && worst < 0 ? "var(--desktop-loss)" : "var(--desktop-text-primary)"],
                 ["Total trades", String(trades.length), "var(--desktop-text-primary)"],
-                ["Open trades", String(stats.open), "var(--desktop-text-primary)"],
+                ["Open trades", String(stats.openCount), "var(--desktop-text-primary)"],
               ].map(([k, v, c]) => (
                 <div className="kv-row" key={k}>
                   <span className="kv-key">{k}</span>

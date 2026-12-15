@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -60,8 +61,8 @@ export function DeliveryPricingControl() {
 
       if (error) throw error;
       setPricing(data || []);
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -127,8 +128,8 @@ export function DeliveryPricingControl() {
 
       setShowDialog(false);
       loadPricing();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -140,7 +141,8 @@ export function DeliveryPricingControl() {
       return;
     }
 
-    if (!confirm(`Delete pricing for "${item.city_name}"?`)) return;
+    const ok = await showConfirmCard({ title: 'Delete pricing', message: `Delete pricing for "${item.city_name}"?`, confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
@@ -151,8 +153,8 @@ export function DeliveryPricingControl() {
       if (error) throw error;
       toast({ title: 'Deleted', description: 'City pricing removed' });
       loadPricing();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 
@@ -165,8 +167,8 @@ export function DeliveryPricingControl() {
 
       if (error) throw error;
       loadPricing();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 

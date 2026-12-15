@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useStaffPermissions } from '@/hooks/useStaffPermissions';
@@ -170,10 +171,10 @@ export default function StaffManagement() {
       setNewStaff({ name: '', email: '', role_id: '' });
       setSendEmail(true);
       loadData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     } finally {
@@ -189,7 +190,7 @@ export default function StaffManagement() {
         .from('staff')
         .update({
           name: selectedStaff.name,
-          role_id: (selectedStaff.role as any)?.id || null
+          role_id: (selectedStaff.role as unknown as { id?: string } | null)?.id || null
         })
         .eq('id', selectedStaff.id);
 
@@ -203,10 +204,10 @@ export default function StaffManagement() {
       setIsEditDialogOpen(false);
       setSelectedStaff(null);
       loadData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }
@@ -229,17 +230,18 @@ export default function StaffManagement() {
       });
 
       loadData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }
   };
 
   const handleRemove = async (staffId: string) => {
-    if (!confirm('Are you sure you want to remove this staff member?')) return;
+    const ok = await showConfirmCard({ title: 'Remove staff member', message: 'Are you sure you want to remove this staff member?', confirmText: 'Remove', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
@@ -255,10 +257,10 @@ export default function StaffManagement() {
       });
 
       loadData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: 'Error',
-        description: error.message,
+        description: (error instanceof Error ? error.message : String(error)),
         variant: 'destructive'
       });
     }

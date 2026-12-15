@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { showConfirmCard } from "@/lib/uiDialogs";
 import {
   checkForUpdate,
   downloadAndInstallUpdate,
@@ -56,9 +57,13 @@ export default function SettingsPage({ isLocal, tradeCount, schemaVersion, updat
 
   const handleInstall = async () => {
     if (!updateResult || updateResult.status !== "available") return;
-    const confirmed = window.confirm(
-      `Install Yunix ${updateResult.info.availableVersion ?? "update"}?\n\nThe update will be downloaded, verified, and installed. Yunix will restart when required. Your local journal, backtest sessions, and settings are preserved.`
-    );
+    const confirmed = await showConfirmCard({
+      title: "Install update",
+      message: `Install Yunix ${updateResult.info.availableVersion ?? "update"}?\n\nThe update will be downloaded, verified, and installed. Yunix will restart when required. Your local journal, backtest sessions, and settings are preserved.`,
+      confirmText: "Install update",
+      cancelText: "Not now",
+      variant: "primary",
+    });
     if (!confirmed) return;
     setInstalling(true);
     setProgress(null);

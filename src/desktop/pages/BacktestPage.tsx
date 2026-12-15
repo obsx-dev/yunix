@@ -1,11 +1,27 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
-import ChartsToolbar from "../components/charts/ChartsToolbar";
+import { showConfirmCard } from "@/lib/uiDialogs";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  Database,
+  GripVertical,
+  PanelRight,
+  Pause,
+  Play,
+  Radio,
+  Search,
+  SkipForward,
+} from "lucide-react";
 import ChartsLeftTools from "../components/charts/ChartsLeftTools";
-import ChartsWatchlist from "../components/charts/ChartsWatchlist";
 import MarketChart, { type ChartMarker } from "../components/MarketChart";
-import { DEFAULT_MARKET_SYMBOLS, TIMEFRAME_OPTIONS } from "../lib/marketTypes";
+import { TIMEFRAME_OPTIONS } from "../lib/marketTypes";
+import type { MarketChartType, MarketTimeframe, OhlcVolumePoint } from "../lib/marketTypes";
 import type { MarketWorkspace } from "../hooks/useMarketWorkspace";
 import type { LocalDoc } from "../hooks/useLocalData";
+import { useBybitLive } from "../hooks/useBybitLive";
+import { fetchBybitInstruments } from "../lib/bybitPublic";
 
 type SimDirection = "long" | "short";
 
@@ -23,7 +39,7 @@ interface SimTrade {
   pnl: number | null;
   setup: string;
   notes: string;
-  openedAt: string; // ISO
+  openedAt: string;
   closedAt: string | null;
   status: "open" | "closed";
 }
@@ -49,7 +65,7 @@ interface Props {
   saving: boolean;
 }
 
-const SPEEDS = [0.5, 1, 2, 4, 8, 16] as const;
+const SPEEDS = [0.5, 1, 2, 5, 10] as const;
 
 function uid(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
@@ -65,6 +81,14 @@ function fmtMoney(n: number | null): string {
   const sign = n > 0 ? "+" : "";
   return `${sign}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+function fmtMoneyCompact(n: number | null): string {
+  if (n == null || !Number.isFinite(n)) return "";
+  const abs = Math.abs(n);
+  const sign = n > 0 ? "+" : n < 0 ? "-" : "";
+  if (abs >= 1000) return `${sign}${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1)}k`;
+  if (abs >= 100) return `${sign}${abs.toFixed(0)}`;
+  return `${sign}${abs.toFixed(abs >= 10 ? 1 : 2)}`;
+}
 function fmtNum(n: number | null): string {
   if (n == null || !Number.isFinite(n)) return "-";
   return n.toLocaleString(undefined, { maximumFractionDigits: 8 });
@@ -72,6 +96,12 @@ function fmtNum(n: number | null): string {
 function fmtTs(sec: number | null): string {
   if (sec == null) return "-";
   try { return new Date(sec * 1000).toLocaleString(); } catch { return String(sec); }
+}
+function fmtTsShort(sec: number | null): string {
+  if (sec == null) return "--";
+  try {
+    return new Date(sec * 1000).toLocaleString(undefined, { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } catch { return String(sec); }
 }
 
 function normalizeSession(raw: unknown): BacktestSession | null {
@@ -90,35 +120,20 @@ function normalizeSession(raw: unknown): BacktestSession | null {
       const fees = Number(t.fees) || 0;
       const pnl = t.pnl == null ? (status === "closed" && exitPrice != null ? computePnl(direction, entryPrice, exitPrice, size, fees) : null) : Number(t.pnl);
       return {
-        id: String(t.id),
-        symbol: String(t.symbol ?? ""),
-        timeframe: String(t.timeframe ?? ""),
-        direction,
-        entryPrice,
-        exitPrice,
-        size,
+        id: String(t.id), symbol: String(t.symbol ?? ""), timeframe: String(t.timeframe ?? ""), direction,
+        entryPrice, exitPrice, size,
         stopLoss: t.stopLoss == null ? null : Number(t.stopLoss),
         takeProfit: t.takeProfit == null ? null : Number(t.takeProfit),
-        fees,
-        pnl,
-        setup: String(t.setup ?? ""),
-        notes: String(t.notes ?? ""),
+        fees, pnl, setup: String(t.setup ?? ""), notes: String(t.notes ?? ""),
         openedAt: String(t.openedAt ?? new Date().toISOString()),
         closedAt: t.closedAt == null ? null : String(t.closedAt),
         status,
       };
     });
   return {
-    id: String(r.id),
-    name: String(r.name ?? "Backtest session"),
-    symbol: String(r.symbol ?? ""),
-    timeframe: String(r.timeframe ?? ""),
-    startingBalance: Number(r.startingBalance) || 10000,
-    riskPerTradePct: Number(r.riskPerTradePct) || 1,
-    notes: String(r.notes ?? ""),
-    trades,
-    createdAt: Number(r.createdAt) || Date.now(),
-    updatedAt: Number(r.updatedAt) || Date.now(),
+    id: String(r.id), name: String(r.name ?? "Backtest session"), symbol: String(r.symbol ?? ""), timeframe: String(r.timeframe ?? ""),
+    startingBalance: Number(r.startingBalance) || 10000, riskPerTradePct: Number(r.riskPerTradePct) || 1,
+    notes: String(r.notes ?? ""), trades, createdAt: Number(r.createdAt) || Date.now(), updatedAt: Number(r.updatedAt) || Date.now(),
   };
 }
 
@@ -130,12 +145,7 @@ function loadSessions(doc: LocalDoc | null): BacktestSession[] {
 function upsertSessions(doc: LocalDoc | null, sessions: BacktestSession[]): LocalDoc {
   const now = Date.now();
   const base: LocalDoc = doc ?? { schema_version: 1, trades: [], settings: {}, metadata: { created_at: now, updated_at: now } };
-  return {
-    ...base,
-    schema_version: 1,
-    settings: { ...(base.settings ?? {}), backtestSessions: sessions },
-    metadata: { created_at: base.metadata?.created_at ?? now, updated_at: now },
-  };
+  return { ...base, schema_version: 1, settings: { ...(base.settings ?? {}), backtestSessions: sessions }, metadata: { created_at: base.metadata?.created_at ?? now, updated_at: now } };
 }
 
 function calcStats(trades: SimTrade[], startingBalance: number) {
@@ -164,8 +174,8 @@ function calcStats(trades: SimTrade[], startingBalance: number) {
 }
 
 function EquityCurve({ curve }: { curve: { i: number; equity: number }[] }) {
-  if (curve.length < 2) return <div className="muted">No closed trades yet. The equity curve will appear after you close a simulated trade.</div>;
-  const w = 640; const h = 150; const pad = 12;
+  if (curve.length < 2) return <div className="muted">No closed trades yet. Equity curve appears after a simulated trade is closed.</div>;
+  const w = 640; const h = 120; const pad = 10;
   const ys = curve.map((p) => p.equity); const minY = Math.min(...ys); const maxY = Math.max(...ys); const span = maxY - minY || 1;
   const x = (i: number) => pad + (i / (curve.length - 1)) * (w - pad * 2);
   const y = (v: number) => h - pad - ((v - minY) / span) * (h - pad * 2);
@@ -173,10 +183,9 @@ function EquityCurve({ curve }: { curve: { i: number; equity: number }[] }) {
   const up = curve[curve.length - 1].equity >= curve[0].equity;
   const color = up ? "#5ea078" : "#d07068";
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="150" role="img" aria-label="Equity curve">
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="120" role="img" aria-label="Equity curve">
       <line x1={pad} x2={w - pad} y1={y(curve[0].equity)} y2={y(curve[0].equity)} stroke="rgba(255,255,255,0.12)" strokeDasharray="4 4" />
       <path d={d} fill="none" stroke={color} strokeWidth="2" />
-      {curve.map((p) => <circle key={p.i} cx={x(p.i)} cy={y(p.equity)} r="2.5" fill={color} />)}
     </svg>
   );
 }
@@ -188,6 +197,9 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     marketChartType, setMarketChartType,
     marketCandles,
     marketProvider,
+    marketProviders,
+    marketProviderId, setMarketProviderId,
+    marketCategory, setMarketCategory,
     marketLoading,
     marketError,
     marketFetchedAt,
@@ -199,6 +211,8 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     marketStatusState,
     desktop,
     loadMarketData,
+    mergeLiveBar,
+    watchlistSymbols, addWatchlistSymbol,
     watchlistOpen, setWatchlistOpen,
     activeTool, setActiveTool,
     drawings, addDrawing, clearDrawings,
@@ -207,31 +221,54 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
   const [sessions, setSessions] = useState<BacktestSession[]>(() => loadSessions(localDoc));
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [panelTab, setPanelTab] = useState<"session" | "history" | "performance">("session");
+  const [drawerTab, setDrawerTab] = useState<"positions" | "history" | "performance" | "session">("positions");
+  const [drawerOpen, setDrawerOpen] = useState(true);
 
-  // Replay state
+  // Replay/live state
   const [replayIndex, setReplayIndex] = useState<number>(-1);
   const [replaying, setReplaying] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
+  const [isLiveMode, setIsLiveMode] = useState(true);
   const timerRef = useRef<number | null>(null);
+  const [selectBarMode, setSelectBarMode] = useState(false);
+  const [replayBarOpen, setReplayBarOpen] = useState(true);
+  const [replayBarPos, setReplayBarPos] = useState<{ x: number; y: number }>(() => {
+    try {
+      const raw = localStorage.getItem("yunix.backtest.replayBarPos");
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (typeof p?.x === "number" && typeof p?.y === "number") return { x: p.x, y: p.y };
+      }
+    } catch { /* ignore */ }
+    return { x: 16, y: 16 };
+  });
+  const chartFrameRef = useRef<HTMLDivElement | null>(null);
+  const replayBarRef = useRef<HTMLDivElement | null>(null);
+  const replayDragRef = useRef<{ dx: number; dy: number; active: boolean }>({ dx: 0, dy: 0, active: false });
 
-  // Manual trade form
-  const [dir, setDir] = useState<SimDirection>("long");
+  // Trade ticket
   const [entry, setEntry] = useState("");
-  const [exit, setExit] = useState("");
   const [size, setSize] = useState("1");
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
-  const [fees, setFees] = useState("0");
   const [setup, setSetup] = useState("");
   const [tNotes, setTNotes] = useState("");
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
+  const [showMarkers, setShowMarkers] = useState(true);
+  const [dataOpen, setDataOpen] = useState(false);
+  const [magnet, setMagnet] = useState(false);
+  const [locked, setLocked] = useState(false);
 
-  // Load sessions from doc once/when doc arrives (do not overwrite local edits)
+  // Watchlist / symbol search
+  const [symbolQuery, setSymbolQuery] = useState("");
+  const [symbolResults, setSymbolResults] = useState<{ symbol: string; status: string }[]>([]);
+  const [symbolSearching, setSymbolSearching] = useState(false);
+  const [symbolSearchError, setSymbolSearchError] = useState<string | null>(null);
+  const [watchPrices, setWatchPrices] = useState<Record<string, { price: number; prev: number | null; changePct: number | null }>>({});
+
   useEffect(() => {
     const loaded = loadSessions(localDoc);
     setSessions((prev) => (prev.length === 0 ? loaded : prev));
-     
   }, [localDoc]);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null;
@@ -242,11 +279,19 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
   // Reset replay when data series changes
   useEffect(() => {
     setReplaying(false);
+    setIsLiveMode(true);
     if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null; }
-    setReplayIndex(marketCandles.length > 0 ? marketCandles.length - 1 : -1);
-  }, [marketSeriesKey, marketCandles.length]);
+    setReplayIndex(-1);
+  }, [marketSeriesKey]);
 
-  // Playback loop (no leaked intervals)
+  // When data loads/changes in live mode, snap to latest bar.
+  useEffect(() => {
+    if (!isLiveMode || replaying) return;
+    if (marketCandles.length === 0) { setReplayIndex(-1); return; }
+    setReplayIndex(marketCandles.length - 1);
+  }, [marketCandles, isLiveMode, replaying]);
+
+  // Playback loop
   useEffect(() => {
     if (!replaying) return;
     if (marketCandles.length === 0) { setReplaying(false); return; }
@@ -272,81 +317,102 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
   const currentPrice = currentCandle?.close ?? null;
   const currentTime = currentCandle?.time ?? null;
 
-  // Keep entry/exit defaults in sync with replay position (only when empty)
   useEffect(() => {
     if (currentPrice != null && !entry) setEntry(String(currentPrice));
   }, [currentPrice]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const live = useBybitLive({
+    enabled: desktop && isLiveMode && !replaying && marketProviderId === "bybit",
+    category: marketCategory,
+    symbol: marketSymbol,
+    timeframe: marketTimeframe,
+    onBar: (bar) => {
+      mergeLiveBar(bar);
+      setWatchPrices((prev) => {
+        const last = prev[marketSymbol];
+        const prevClose = last?.price ?? null;
+        const changePct = prevClose != null && prevClose !== 0 ? ((bar.close - prevClose) / prevClose) * 100 : (last?.changePct ?? null);
+        return { ...prev, [marketSymbol]: { price: bar.close, prev: prevClose, changePct } };
+      });
+    },
+  });
+
+
+  // Polling fallback when WS is not live and live mode is active.
+  useEffect(() => {
+    if (!desktop || !isLiveMode || replaying || marketProviderId !== "bybit") return;
+    if (live.status === "live" || live.status === "connecting") return;
+    const id = window.setInterval(() => {
+      void loadMarketData({ silent: true });
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [desktop, isLiveMode, replaying, marketProviderId, live.status, loadMarketData]);
+
+  // Seed watchlist price for current symbol from loaded candles.
+  useEffect(() => {
+    if (!marketCandles.length) return;
+    const last = marketCandles[marketCandles.length - 1];
+    const prev = marketCandles.length > 1 ? marketCandles[marketCandles.length - 2] : null;
+    const changePct = prev && prev.close !== 0 ? ((last.close - prev.close) / prev.close) * 100 : null;
+    setWatchPrices((p) => ({ ...p, [marketSymbol]: { price: last.close, prev: prev?.close ?? null, changePct } }));
+  }, [marketCandles, marketSymbol]);
+
   const stats = useMemo(() => calcStats(activeSession?.trades ?? [], activeSession?.startingBalance ?? 10000), [activeSession]);
   const selectedTrade = activeSession?.trades.find((t) => t.id === selectedTradeId) ?? null;
   const openTrade = (activeSession?.trades ?? []).find((t) => t.status === "open") ?? null;
+  const openPnl = openTrade && currentPrice != null ? computePnl(openTrade.direction, openTrade.entryPrice, currentPrice, openTrade.size, openTrade.fees) : null;
 
   const persistSessions = async (next: BacktestSession[]) => {
     setSessions(next);
     if (!canPersist) return;
-    const nextDoc = upsertSessions(localDoc, next);
-    await onSaveDoc(nextDoc);
+    await onSaveDoc(upsertSessions(localDoc, next));
   };
 
   const createSession = async () => {
     const s: BacktestSession = {
-      id: uid("bt"),
-      name: `Backtest ${sessions.length + 1} - ${marketSymbol} ${marketTimeframe}`,
-      symbol: marketSymbol,
-      timeframe: marketTimeframe,
-      startingBalance: 10000,
-      riskPerTradePct: 1,
-      notes: "",
-      trades: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      id: uid("bt"), name: `Backtest ${sessions.length + 1} - ${marketSymbol} ${marketTimeframe}`,
+      symbol: marketSymbol, timeframe: marketTimeframe, startingBalance: 10000, riskPerTradePct: 1, notes: "",
+      trades: [], createdAt: Date.now(), updatedAt: Date.now(),
     };
     const next = [s, ...sessions];
     await persistSessions(next);
     setActiveSessionId(s.id);
     setSelectedTradeId(null);
-    setNotice("New backtest session created. No trades recorded yet.");
+    setNotice("New backtest session created.");
   };
-
   const updateSessionLocal = (patch: Partial<BacktestSession>) => {
     if (!activeSession) return;
     setSessions((prev) => prev.map((s) => s.id === activeSession.id ? { ...s, ...patch, updatedAt: Date.now() } : s));
   };
-  const saveSession = async () => {
-    if (!activeSession) return;
-    await persistSessions(sessions);
-    setNotice("Backtest session saved.");
-  };
+  const saveSession = async () => { if (!activeSession) return; await persistSessions(sessions); setNotice("Backtest session saved."); };
   const deleteSession = async (id: string) => {
-    if (!window.confirm("Delete this backtest session and its simulated trades?")) return;
+    const ok = await showConfirmCard({
+      title: "Delete backtest session",
+      message: "Delete this backtest session and its simulated trades? This cannot be undone.",
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (!ok) return;
     const next = sessions.filter((s) => s.id !== id);
     await persistSessions(next);
     if (activeSessionId === id) setActiveSessionId(next[0]?.id ?? null);
   };
 
-  const addTrade = async (status: "open" | "closed") => {
+  const addTrade = async (status: "open" | "closed", direction: SimDirection) => {
     if (!activeSession) { setNotice("Create a backtest session first."); return; }
-    const entryN = toNum(entry);
+    const entryN = toNum(entry) ?? currentPrice;
     const sizeN = toNum(size);
-    const feesN = toNum(fees) ?? 0;
-    const exitN = toNum(exit);
+    const feesN = 0;
+    const exitN = currentPrice;
     if (entryN == null || sizeN == null) { setNotice("Entry and size are required."); return; }
     if (status === "closed" && exitN == null) { setNotice("Exit price is required to record a closed trade."); return; }
-    const pnl = status === "closed" && exitN != null ? computePnl(dir, entryN, exitN, sizeN, feesN) : null;
+    const pnl = status === "closed" && exitN != null ? computePnl(direction, entryN, exitN, sizeN, feesN) : null;
     const t: SimTrade = {
-      id: uid("sim"),
-      symbol: marketSymbol,
-      timeframe: marketTimeframe,
-      direction: dir,
-      entryPrice: entryN,
-      exitPrice: status === "closed" ? exitN : null,
-      size: sizeN,
-      stopLoss: toNum(sl),
-      takeProfit: toNum(tp),
-      fees: feesN,
-      pnl,
-      setup: setup.trim(),
-      notes: tNotes.trim(),
+      id: uid("sim"), symbol: marketSymbol, timeframe: marketTimeframe, direction,
+      entryPrice: entryN, exitPrice: status === "closed" ? exitN : null, size: sizeN,
+      stopLoss: toNum(sl), takeProfit: toNum(tp), fees: feesN, pnl,
+      setup: setup.trim(), notes: tNotes.trim(),
       openedAt: currentTime ? new Date(currentTime * 1000).toISOString() : new Date().toISOString(),
       closedAt: status === "closed" ? (currentTime ? new Date(currentTime * 1000).toISOString() : new Date().toISOString()) : null,
       status,
@@ -354,14 +420,14 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     const next = sessions.map((s) => s.id === activeSession.id ? { ...s, trades: [...s.trades, t], updatedAt: Date.now() } : s);
     await persistSessions(next);
     setSelectedTradeId(t.id);
-    setNotice(status === "open" ? "Open simulated trade recorded at the current replay position." : "Closed simulated trade recorded.");
-    if (status === "closed") { setExit(""); setSetup(""); setTNotes(""); }
+    setNotice(status === "open" ? `${direction === "long" ? "Long" : "Short"} position opened at replay price.` : "Closed simulated trade recorded.");
+    if (status === "closed") { setSetup(""); setTNotes(""); }
   };
 
   const closeOpenTrade = async () => {
     if (!activeSession || !openTrade) { setNotice("No open trade to close."); return; }
-    const exitN = toNum(exit) ?? currentPrice;
-    if (exitN == null) { setNotice("Exit price is required."); return; }
+    const exitN = currentPrice;
+    if (exitN == null) { setNotice("No replay price available."); return; }
     const pnl = computePnl(openTrade.direction, openTrade.entryPrice, exitN, openTrade.size, openTrade.fees);
     const next = sessions.map((s) => s.id === activeSession.id ? {
       ...s,
@@ -370,8 +436,7 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     } : s);
     await persistSessions(next);
     setSelectedTradeId(openTrade.id);
-    setNotice(`Trade closed at ${fmtNum(exitN)}. P&L ${fmtMoney(pnl)}.`);
-    setExit("");
+    setNotice(`Position closed at ${fmtNum(exitN)}. P&L ${fmtMoney(pnl)}.`);
   };
 
   const deleteTrade = async (tradeId: string) => {
@@ -381,21 +446,105 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     if (selectedTradeId === tradeId) setSelectedTradeId(null);
   };
 
-  const goToStart = () => { setReplaying(false); setReplayIndex(marketCandles.length > 0 ? 0 : -1); };
-  const goToEnd = () => { setReplaying(false); setReplayIndex(marketCandles.length > 0 ? marketCandles.length - 1 : -1); };
-  const stepBack = () => { setReplaying(false); setReplayIndex((i) => Math.max(0, i - 1)); };
-  const stepForward = () => { setReplaying(false); setReplayIndex((i) => Math.min(marketCandles.length - 1, i + 1)); };
+  const enterReplayMode = () => { setIsLiveMode(false); setReplaying(false); };
+  const goToLive = () => { setReplaying(false); setIsLiveMode(true); setReplayIndex(marketCandles.length > 0 ? marketCandles.length - 1 : -1); };
+  const stepBack = () => { enterReplayMode(); setReplayIndex((i) => Math.max(0, i - 1)); };
+  const stepForward = () => { enterReplayMode(); setReplayIndex((i) => Math.min(marketCandles.length - 1, i + 1)); };
   const togglePlay = () => {
     if (marketCandles.length === 0) return;
-    if (replayIndex >= marketCandles.length - 1) setReplayIndex(0);
+    if (replayIndex >= marketCandles.length - 1) { enterReplayMode(); setReplayIndex(0); setReplaying(true); return; }
+    setIsLiveMode(false);
     setReplaying((p) => !p);
   };
 
-  const hasVolume = visibleCandles.some((c) => c.volume != null && Number.isFinite(c.volume));
+  const onSelectBar = (time: number) => {
+    const idx = marketCandles.findIndex((c) => c.time === time);
+    if (idx >= 0) {
+      setIsLiveMode(false);
+      setReplaying(false);
+      setReplayIndex(idx);
+      setSelectBarMode(false);
+      setNotice("Replay moved to selected bar.");
+    }
+  };
+
+  const searchSymbols = async () => {
+    const q = symbolQuery.trim().toUpperCase();
+    setSymbolSearchError(null);
+    if (!q) { setSymbolResults([]); return; }
+    setSymbolSearching(true);
+    try {
+      const items = await fetchBybitInstruments(marketCategory, q);
+      setSymbolResults(items);
+      if (items.length === 0) setSymbolSearchError(`No trading symbols found for "${q}".`);
+    } catch (err) {
+      setSymbolResults([]);
+      setSymbolSearchError(err instanceof Error ? err.message : "Symbol search failed.");
+    } finally {
+      setSymbolSearching(false);
+    }
+  };
+
+  const selectSymbol = (sym: string) => {
+    const s = sym.trim().toUpperCase();
+    if (!s) return;
+    addWatchlistSymbol(s);
+    setMarketSymbol(s);
+    setNotice(`Symbol switched to ${s}.`);
+  };
+
   const canLoad = desktop && !!marketProvider?.enabled;
 
-  // Markers for trades (only those whose time is visible in replay)
+  const clampReplayBarPos = (pos: { x: number; y: number }) => {
+    const frame = chartFrameRef.current;
+    const bar = replayBarRef.current;
+    const pad = 8;
+    const fw = frame?.clientWidth ?? 800;
+    const fh = frame?.clientHeight ?? 400;
+    const bw = bar?.offsetWidth ?? 520;
+    const bh = bar?.offsetHeight ?? 44;
+    return {
+      x: Math.min(Math.max(pad, pos.x), Math.max(pad, fw - bw - pad)),
+      y: Math.min(Math.max(pad, pos.y), Math.max(pad, fh - bh - pad)),
+    };
+  };
+
+  useEffect(() => {
+    setReplayBarPos((p) => clampReplayBarPos(p));
+     
+  }, [replayBarOpen]);
+
+  useEffect(() => {
+    const frame = chartFrameRef.current;
+    if (!frame) return;
+    const ro = new ResizeObserver(() => {
+      setReplayBarPos((p) => clampReplayBarPos(p));
+    });
+    ro.observe(frame);
+    return () => ro.disconnect();
+     
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("yunix.backtest.replayBarPos", JSON.stringify(replayBarPos)); } catch { /* ignore */ }
+  }, [replayBarPos]);
+
+  const onReplayBarPointerDown = (e: React.PointerEvent) => {
+    const target = e.target as HTMLElement;
+    if (!target.closest(".bt-replay-grip")) return;
+    replayDragRef.current = { dx: e.clientX - replayBarPos.x, dy: e.clientY - replayBarPos.y, active: true };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onReplayBarPointerMove = (e: React.PointerEvent) => {
+    if (!replayDragRef.current.active) return;
+    setReplayBarPos(clampReplayBarPos({ x: e.clientX - replayDragRef.current.dx, y: e.clientY - replayDragRef.current.dy }));
+  };
+  const onReplayBarPointerUp = () => { replayDragRef.current.active = false; };
+
+  const statusPill = <span className="market-status-pill" data-state={marketStatusState} title={marketStatusLabel}>{marketStatusLabel}</span>;
+  const replayProgress = marketCandles.length > 0 && replayIndex >= 0 ? `${replayIndex + 1} / ${marketCandles.length}` : "0 / 0";
   const markers: ChartMarker[] = useMemo(() => {
+    if (!showMarkers) return [];
     const list: ChartMarker[] = [];
     const visibleMax = currentTime ?? Infinity;
     const trades = activeSession?.trades ?? [];
@@ -403,17 +552,17 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
       const openTs = Math.floor(new Date(t.openedAt).getTime() / 1000);
       if (openTs <= visibleMax) {
         const isLong = t.direction === "long";
-        list.push({ time: openTs, position: isLong ? "belowBar" : "aboveBar", color: isLong ? "#5ea078" : "#d07068", shape: isLong ? "arrowUp" : "arrowDown", text: `${isLong ? "B" : "S"}` });
+        list.push({ time: openTs, position: isLong ? "belowBar" : "aboveBar", color: isLong ? "#5ea078" : "#d07068", shape: isLong ? "arrowUp" : "arrowDown", text: isLong ? "L" : "S" });
       }
       if (t.status === "closed" && t.closedAt) {
         const closeTs = Math.floor(new Date(t.closedAt).getTime() / 1000);
         if (closeTs <= visibleMax) {
-          list.push({ time: closeTs, position: t.direction === "long" ? "aboveBar" : "belowBar", color: (t.pnl ?? 0) >= 0 ? "#5ea078" : "#d07068", shape: "circle", text: fmtMoney(t.pnl) });
+          list.push({ time: closeTs, position: t.direction === "long" ? "aboveBar" : "belowBar", color: (t.pnl ?? 0) >= 0 ? "#5ea078" : "#d07068", shape: "circle", text: fmtMoneyCompact(t.pnl) });
         }
       }
     }
     return list;
-  }, [activeSession, currentTime]);
+  }, [activeSession, currentTime, showMarkers]);
 
   const overlayDrawings = useMemo(() => {
     const base = [...drawings];
@@ -424,285 +573,278 @@ export default function BacktestPage({ market, localDoc, onSaveDoc, canPersist, 
     return base;
   }, [drawings, selectedTrade, openTrade]);
 
-  const replayProgress = marketCandles.length > 0 && replayIndex >= 0 ? `${replayIndex + 1} / ${marketCandles.length}` : "-";
-
   return (
-    <div className="page charts-page">
-      <div className="charts-shell">
-        <div className="charts-page-head">
-          <div>
-            <h1 className="page-title">Backtest</h1>
-            <p className="page-sub">Historical replay and manual trade simulation. Load real market data, replay candles, and record your own trades.</p>
-          </div>
-        </div>
-
-        <ChartsToolbar
-          symbols={DEFAULT_MARKET_SYMBOLS}
-          symbol={marketSymbol}
-          onSymbolChange={setMarketSymbol}
-          timeframe={marketTimeframe}
-          onTimeframeChange={setMarketTimeframe}
-          chartType={marketChartType}
-          onChartTypeChange={setMarketChartType}
-          rangeStart={rangeStart}
-          rangeEnd={rangeEnd}
-          onRangeStartChange={setRangeStart}
-          onRangeEndChange={setRangeEnd}
-          provider={marketProvider}
-          statusLabel={marketStatusLabel}
-          statusState={marketStatusState}
-          watchlistOpen={watchlistOpen}
-          onToggleWatchlist={() => setWatchlistOpen((v) => !v)}
-          onLoad={() => { void loadMarketData(); }}
-          loading={marketLoading}
-          canLoad={canLoad}
-        />
-
-        <div className="backtest-replay-bar" aria-label="Replay controls">
-          <div className="backtest-replay-left">
-            <button type="button" className="btn btn-sm" onClick={goToStart} disabled={marketCandles.length === 0}>Start</button>
-            <button type="button" className="btn btn-sm" onClick={stepBack} disabled={marketCandles.length === 0 || replayIndex <= 0}>Step back</button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={togglePlay} disabled={marketCandles.length === 0}>
-              {replaying ? "Pause" : "Play"}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={stepForward} disabled={marketCandles.length === 0 || replayIndex >= marketCandles.length - 1}>Step forward</button>
-            <button type="button" className="btn btn-sm" onClick={goToEnd} disabled={marketCandles.length === 0}>End</button>
-            <span className="backtest-replay-label">Speed</span>
-            <select className="input market-select" value={String(speed)} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed" style={{ width: 84 }}>
-              {SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
-            </select>
-          </div>
-          <div className="backtest-replay-right">
-            <span className="backtest-replay-label">Replay time</span>
-            <span className="backtest-replay-time">{fmtTs(currentTime)}</span>
-            <span className="backtest-replay-label">Progress</span>
-            <span className="backtest-replay-time" style={{ minWidth: 90 }}>{replayProgress}</span>
-          </div>
-        </div>
-
-        {marketProvider && !marketProvider.enabled ? (
-          <div className="notice notice-warn" role="status">
-            <span><span className="notice-strong">Release licensing gate active</span><br />{marketProvider.statusReason ?? "This provider is disabled until licensing is confirmed."}</span>
-          </div>
-        ) : null}
-        {marketError ? (
-          <div className="notice notice-error" role="alert">
-            <span>
-              <span className="notice-strong">Market data error ({marketError.code})</span><br />
-              {marketError.message}
-              {marketError.retryAfterMs ? ` Retry after ${Math.ceil(marketError.retryAfterMs / 1000)}s.` : ""}
-              {" "}
-              <button type="button" className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => void loadMarketData()} disabled={marketLoading || !canLoad}>Retry</button>
-            </span>
-          </div>
-        ) : null}
-        {marketWarnings.length > 0 ? <div className="notice notice-warn" role="status"><span>{marketWarnings.join(" ")}</span></div> : null}
-        {notice ? <div className="notice notice-info" role="status"><span>{notice}</span></div> : null}
-
-        <div className={`charts-workspace${watchlistOpen ? "" : " watchlist-closed"}`}>
-          <ChartsLeftTools activeTool={activeTool} onSelectTool={setActiveTool} onClear={clearDrawings} drawingCount={drawings.length} />
-          <div className="charts-main">
-            <div className="charts-main-meta">
-              <span className="charts-main-symbol">{marketSymbol}</span>
-              <span className="charts-main-sub">
-                {TIMEFRAME_OPTIONS.find((t) => t.value === marketTimeframe)?.label ?? marketTimeframe}
-                {" · "}{marketProvider?.displayName ?? "No provider"}
-                {" · "}{marketFetchedAt ? `Loaded ${new Date(marketFetchedAt).toLocaleString()}` : "Not loaded"}
-                {" · "}{visibleCandles.length} / {marketCandles.length} candles visible
-              </span>
-            </div>
-            <div className="charts-chart-frame">
-              {visibleCandles.length === 0 ? (
-                <div className="market-chart-empty">
-                  <div className="market-chart-empty-title">
-                    {!desktop ? "Desktop app required"
-                      : !marketProvider?.enabled ? "Market provider disabled"
-                      : marketLoading ? "Loading historical candles..."
-                      : marketError ? "Could not load market data"
-                      : "No historical data loaded"}
-                  </div>
-                  <div className="market-chart-empty-sub">
-                    {!desktop ? "Open the Yunix desktop app to load market data."
-                      : !marketProvider?.enabled ? (marketProvider?.statusReason ?? "Provider disabled by release gate.")
-                      : marketLoading ? "Fetching real historical candles from the configured provider."
-                      : "Select symbol/timeframe and click Load data. Use a UTC date range if needed. No synthetic candles are shown."}
-                  </div>
-                  {canLoad && !marketLoading ? <button type="button" className="btn btn-primary" style={{ marginTop: 12, pointerEvents: "auto" }} onClick={() => void loadMarketData()}>Load historical data</button> : null}
-                </div>
-              ) : null}
-              <MarketChart
-                candles={visibleCandles}
-                chartType={marketChartType}
-                seriesKey={marketSeriesKey}
-                height="fill"
-                activeTool={activeTool}
-                drawings={overlayDrawings}
-                markers={markers}
-                onAddDrawing={addDrawing}
-              />
-            </div>
-            <div className="charts-bottom-bar">
-              <span>{hasVolume ? "Volume: shown" : "Volume: not available"}</span>
-              <span>Replay: {replaying ? `Playing ${speed}x` : "Paused"} · {replayProgress}</span>
-              <span>{currentPrice != null ? `Price ${fmtNum(currentPrice)}` : "No price"}</span>
-            </div>
-          </div>
-          {watchlistOpen ? <ChartsWatchlist symbols={DEFAULT_MARKET_SYMBOLS} selected={marketSymbol} onSelect={setMarketSymbol} /> : null}
-        </div>
-
-        <div className="backtest-stats-grid">
-          {[
-            ["Net P&L", fmtMoney(stats.netPnl)],
-            ["Win rate", `${stats.winRate}%`],
-            ["Closed trades", String(stats.total)],
-            ["Open trades", String(stats.openCount)],
-            ["Max drawdown", `${fmtMoney(-stats.maxDrawdown)} (${stats.maxDrawdownPct}%)`],
-            ["Balance", stats.finalBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })],
-          ].map(([k, v]) => (
-            <div key={k} className="backtest-stat">
-              <div className="backtest-stat-label">{k}</div>
-              <div className="backtest-stat-value">{v}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="backtest-panels">
-          <div className="backtest-panel">
-            <div className="backtest-panel-head">
-              <div>
-                <div className="backtest-panel-title">Manual trade simulation</div>
-                <div className="card-meta">Trades are recorded only when you click a trade action. Uses the current replay candle/time.</div>
-              </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="btn btn-sm" onClick={() => void createSession()} disabled={saving}>New session</button>
-                {activeSession ? <button type="button" className="btn btn-sm" onClick={() => void saveSession()} disabled={saving || !canPersist}>Save</button> : null}
-                {activeSession ? <button type="button" className="btn btn-sm btn-danger btn-quiet" onClick={() => void deleteSession(activeSession.id)} disabled={saving}>Delete</button> : null}
-              </div>
-            </div>
-
-            {!activeSession ? (
-              <div className="empty-row">No backtest session. Create one to start manual replay trading.</div>
-            ) : (
-              <>
-                <div className="form-grid" style={{ marginBottom: 10 }}>
-                  <label className="field" style={{ gridColumn: "span 2" }}>
-                    <span className="field-label">Session</span>
-                    <select className="input" value={activeSession.id} onChange={(e) => setActiveSessionId(e.target.value)}>
-                      {sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Starting balance</span>
-                    <input type="number" className="input" value={activeSession.startingBalance} onChange={(e) => updateSessionLocal({ startingBalance: toNum(e.target.value) ?? 0 })} />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Risk %</span>
-                    <input type="number" step="0.1" className="input" value={activeSession.riskPerTradePct} onChange={(e) => updateSessionLocal({ riskPerTradePct: toNum(e.target.value) ?? 0 })} />
-                  </label>
-                </div>
-
-                <div className="form-grid">
-                  <label className="field"><span className="field-label">Direction</span>
-                    <select className="input" value={dir} onChange={(e) => setDir(e.target.value as SimDirection)}>
-                      <option value="long">Long</option><option value="short">Short</option>
-                    </select>
-                  </label>
-                  <label className="field"><span className="field-label">Entry</span><input type="number" step="any" className="input" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder={currentPrice != null ? String(currentPrice) : ""} /></label>
-                  <label className="field"><span className="field-label">Exit</span><input type="number" step="any" className="input" value={exit} onChange={(e) => setExit(e.target.value)} placeholder={currentPrice != null ? String(currentPrice) : ""} /></label>
-                  <label className="field"><span className="field-label">Size</span><input type="number" step="any" className="input" value={size} onChange={(e) => setSize(e.target.value)} /></label>
-                  <label className="field"><span className="field-label">Stop loss</span><input type="number" step="any" className="input" value={sl} onChange={(e) => setSl(e.target.value)} /></label>
-                  <label className="field"><span className="field-label">Take profit</span><input type="number" step="any" className="input" value={tp} onChange={(e) => setTp(e.target.value)} /></label>
-                  <label className="field"><span className="field-label">Fees</span><input type="number" step="any" className="input" value={fees} onChange={(e) => setFees(e.target.value)} /></label>
-                  <label className="field"><span className="field-label">Setup</span><input className="input" value={setup} onChange={(e) => setSetup(e.target.value)} /></label>
-                  <label className="field" style={{ gridColumn: "span 4" }}><span className="field-label">Notes</span><input className="input" value={tNotes} onChange={(e) => setTNotes(e.target.value)} placeholder="Reason for trade / replay observation" /></label>
-                </div>
-
-                <div className="form-actions" style={{ marginTop: 10 }}>
-                  <button type="button" className="btn" onClick={() => { setDir("long"); setEntry(currentPrice != null ? String(currentPrice) : entry); void addTrade("open"); }} disabled={saving || !currentPrice}>Buy / Long (open)</button>
-                  <button type="button" className="btn" onClick={() => { setDir("short"); setEntry(currentPrice != null ? String(currentPrice) : entry); void addTrade("open"); }} disabled={saving || !currentPrice}>Sell / Short (open)</button>
-                  <button type="button" className="btn btn-primary" onClick={() => void closeOpenTrade()} disabled={saving || !openTrade}>Close open trade @ replay price</button>
-                  <button type="button" className="btn btn-quiet" onClick={() => void addTrade("closed")} disabled={saving}>Record closed trade</button>
-                </div>
-                <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-                  Current replay: {fmtTs(currentTime)} {currentPrice != null ? `· ${fmtNum(currentPrice)}` : ""} {openTrade ? `· Open: ${openTrade.direction} ${openTrade.symbol} @ ${fmtNum(openTrade.entryPrice)}` : "· No open trade"}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="backtest-panel">
-            <div className="backtest-tabs">
-              <button type="button" className={`backtest-tab${panelTab === "session" ? " active" : ""}`} onClick={() => setPanelTab("session")}>Performance</button>
-              <button type="button" className={`backtest-tab${panelTab === "history" ? " active" : ""}`} onClick={() => setPanelTab("history")}>Trade history ({activeSession?.trades.length ?? 0})</button>
-              <button type="button" className={`backtest-tab${panelTab === "performance" ? " active" : ""}`} onClick={() => setPanelTab("performance")}>Session</button>
-            </div>
-
-            {panelTab === "session" ? (
-              <>
-                <div className="card-meta" style={{ marginBottom: 8 }}>Equity curve from closed simulated trades only.</div>
-                <EquityCurve curve={stats.curve} />
-                <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-                  Gross profit {fmtMoney(stats.grossProfit)} · Gross loss {fmtMoney(stats.grossLoss)} · Profit factor {stats.profitFactor ?? "-"} · Avg win {fmtMoney(stats.avgWin)} · Avg loss {fmtMoney(stats.avgLoss)} · Expectancy {fmtMoney(stats.expectancy)}
-                </div>
-              </>
-            ) : null}
-
-            {panelTab === "performance" ? (
-              <div className="kv-grid">
-                {[
-                  ["Session", activeSession?.name ?? "-"],
-                  ["Symbol / TF", `${activeSession?.symbol ?? marketSymbol} ${activeSession?.timeframe ?? marketTimeframe}`],
-                  ["Starting balance", String(activeSession?.startingBalance ?? "-")],
-                  ["Risk per trade", `${activeSession?.riskPerTradePct ?? "-"}%`],
-                  ["Trades (total)", String(activeSession?.trades.length ?? 0)],
-                  ["Data source", marketProvider?.displayName ?? "No provider"],
-                ].map(([k, v]) => (
-                  <React.Fragment key={k}><span className="kv-key">{k}</span><span className="kv-val">{v}</span></React.Fragment>
+    <div className="page backtest-page bt-terminal-page">
+      <div className="bt-terminal">
+        <div className="bt-chart-card">
+          <div className="bt-topbar">
+            <div className="bt-topbar-left">
+              <label className="bt-field">
+                <select className="input bt-select" value={marketSymbol} onChange={(e) => selectSymbol(e.target.value)} aria-label="Symbol">
+                  {Array.from(new Set([marketSymbol, ...watchlistSymbols])).map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <div className="bt-tf-pills" role="group" aria-label="Timeframe">
+                {TIMEFRAME_OPTIONS.map((t) => (
+                  <button key={t.value} type="button" className={`bt-pill${marketTimeframe === t.value ? " active" : ""}`} aria-pressed={marketTimeframe === t.value} onClick={() => setMarketTimeframe(t.value as MarketTimeframe)}>{t.label}</button>
                 ))}
-                <div style={{ gridColumn: "1 / -1", marginTop: 8 }}>
-                  <label className="field">
-                    <span className="field-label">Session name</span>
-                    <input className="input" value={activeSession?.name ?? ""} onChange={(e) => updateSessionLocal({ name: e.target.value })} disabled={!activeSession} />
-                  </label>
-                  <label className="field" style={{ marginTop: 8 }}>
-                    <span className="field-label">Notes</span>
-                    <input className="input" value={activeSession?.notes ?? ""} onChange={(e) => updateSessionLocal({ notes: e.target.value })} disabled={!activeSession} placeholder="Strategy/rules being tested" />
-                  </label>
+              </div>
+              <div className="bt-style-toggle" role="group" aria-label="Chart style">
+                {([["candlestick", "Candles"], ["line", "Line"], ["bar", "Bars"]] as [MarketChartType, string][]).map(([v, label]) => (
+                  <button key={v} type="button" className={`bt-pill${marketChartType === v ? " active" : ""}`} aria-pressed={marketChartType === v} onClick={() => setMarketChartType(v)} title={label}>{label}</button>
+                ))}
+              </div>
+              <div className="bt-popover-wrap">
+                <button type="button" className={`btn btn-sm bt-data-btn${dataOpen ? " active" : ""}`} onClick={() => setDataOpen((v) => !v)} aria-expanded={dataOpen} aria-label="Data and dates">
+                  <Database size={13} strokeWidth={1.6} aria-hidden="true" />Data<ChevronDown size={12} aria-hidden="true" />
+                </button>
+                {dataOpen ? (
+                  <div className="bt-popover" role="dialog" aria-label="Data settings">
+                    <div className="bt-popover-title">Data / Dates</div>
+                    {marketProviders.length > 1 ? (
+                      <label className="field"><span className="field-label">Provider</span>
+                        <select className="input" value={marketProvider?.id ?? ""} onChange={(e) => setMarketProviderId(e.target.value as "local" | "bybit")}>
+                          {marketProviders.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+                        </select>
+                      </label>
+                    ) : <div className="bt-popover-meta">Provider: {marketProvider?.displayName ?? "None"}</div>}
+                    <label className="field"><span className="field-label">Category</span>
+                      <select className="input" value={marketCategory} onChange={(e) => setMarketCategory(e.target.value as "linear" | "spot")}>
+                        <option value="linear">Linear (perpetual)</option>
+                        <option value="spot">Spot</option>
+                      </select>
+                    </label>
+                    <label className="field"><span className="field-label">From (UTC)</span><input type="date" className="input" value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} /></label>
+                    <label className="field"><span className="field-label">To (UTC)</span><input type="date" className="input" value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} /></label>
+                    <div className="bt-popover-actions">
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => { void loadMarketData(); }} disabled={marketLoading || !canLoad}>{marketLoading ? "Loading..." : "Load data"}</button>
+                      <button type="button" className="btn btn-sm" onClick={() => setDataOpen(false)}>Close</button>
+                    </div>
+                    <div className="bt-popover-meta">{marketFetchedAt ? `Loaded ${new Date(marketFetchedAt).toLocaleString()}` : "Not loaded yet"}</div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <div className="bt-topbar-right">
+              <div className="bt-kpi-pill" aria-label="Session KPIs">
+                <span className="bt-kpi"><span className="bt-kpi-k">Bal</span><span className="bt-kpi-v">{stats.finalBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span></span>
+                <span className="bt-kpi"><span className="bt-kpi-k">Net P&L</span><span className={`bt-kpi-v ${stats.netPnl > 0 ? "is-win" : stats.netPnl < 0 ? "is-loss" : ""}`}>{fmtMoney(stats.netPnl)}</span></span>
+                <span className="bt-kpi"><span className="bt-kpi-k">Win</span><span className="bt-kpi-v">{stats.winRate}%</span></span>
+              </div>
+              {statusPill}
+              <span className={`bt-live-pill ${isLiveMode ? "live" : "replay"}`} title={live.detail}>
+                <Radio size={11} aria-hidden="true" />{isLiveMode ? (live.status === "live" ? "Live" : live.status === "connecting" ? "Connecting" : "Live (poll)") : "Replay"}
+              </span>
+              <button type="button" className={`btn btn-sm${watchlistOpen ? " active" : ""}`} onClick={() => setWatchlistOpen((v) => !v)} aria-pressed={watchlistOpen} aria-label={watchlistOpen ? "Hide side panel" : "Show side panel"} title={watchlistOpen ? "Hide side panel" : "Show side panel"}>
+                <PanelRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {(marketProvider && !marketProvider.enabled) || marketError || marketWarnings.length > 0 || notice ? (
+            <div className="bt-notices">
+              {marketProvider && !marketProvider.enabled ? <div className="notice notice-warn" role="status"><span><span className="notice-strong">Release licensing gate active</span> {marketProvider.statusReason ?? "This provider is disabled until licensing is confirmed."}</span></div> : null}
+              {marketError ? <div className="notice notice-error" role="alert"><span><span className="notice-strong">Market data error ({marketError.code})</span> {marketError.message}{marketError.retryAfterMs ? ` Retry after ${Math.ceil(marketError.retryAfterMs / 1000)}s.` : ""} <button type="button" className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => void loadMarketData()} disabled={marketLoading || !canLoad}>Retry</button></span></div> : null}
+              {marketWarnings.length > 0 ? <div className="notice notice-warn" role="status"><span>{marketWarnings.join(" ")}</span></div> : null}
+              {notice ? <div className="notice notice-info" role="status"><span>{notice}</span></div> : null}
+            </div>
+          ) : null}
+
+          <div className={`bt-card-body${watchlistOpen ? "" : " watchlist-closed"}`}>
+            <ChartsLeftTools activeTool={activeTool} onSelectTool={setActiveTool} onClear={clearDrawings} drawingCount={drawings.length} magnet={magnet} onToggleMagnet={() => setMagnet((v) => !v)} locked={locked} onToggleLock={() => setLocked((v) => !v)} />
+
+            <div className="bt-main-col">
+              <div className="bt-chart-area">
+                <div className="bt-chart-meta">
+                  <span className="bt-chart-symbol">{marketSymbol}</span>
+                  <span className="bt-chart-sub">{TIMEFRAME_OPTIONS.find((t) => t.value === marketTimeframe)?.label ?? marketTimeframe} · {marketProvider?.displayName ?? "No provider"} · {visibleCandles.length}/{marketCandles.length} candles{currentPrice != null ? ` · ${fmtNum(currentPrice)}` : ""}</span>
+                  <span className="bt-chart-meta-right">
+                    <button type="button" className={`bt-mini-toggle${replayBarOpen ? " active" : ""}`} onClick={() => setReplayBarOpen((v) => !v)} aria-pressed={replayBarOpen} title="Toggle replay bar">Replay</button>
+                    <button type="button" className={`bt-mini-toggle${showMarkers ? " active" : ""}`} onClick={() => setShowMarkers((v) => !v)} aria-pressed={showMarkers} title="Toggle trade markers">Markers</button>
+                    <span className={`bt-play-state${replaying ? " live" : ""}`}>{replaying ? `Playing ${speed}x` : isLiveMode ? "Live" : "Replay"}</span>
+                  </span>
+                </div>
+                <div className="bt-chart-frame" ref={chartFrameRef}>
+                  {visibleCandles.length === 0 ? (
+                    <div className="market-chart-empty">
+                      <div className="market-chart-empty-title">{!desktop ? "Desktop app required" : !marketProvider?.enabled ? "Market provider disabled" : marketLoading ? "Loading historical candles..." : marketError ? "Could not load market data" : "No historical data loaded"}</div>
+                      <div className="market-chart-empty-sub">{!desktop ? "Open the Yunix desktop app to load market data." : !marketProvider?.enabled ? (marketProvider?.statusReason ?? "Provider disabled by release gate.") : marketLoading ? "Fetching real historical candles from the configured provider." : "Select symbol/timeframe and load data. Use Live mode for latest candles or Replay to step through history."}</div>
+                      {canLoad && !marketLoading ? <button type="button" className="btn btn-primary" style={{ marginTop: 12, pointerEvents: "auto" }} onClick={() => void loadMarketData()}>Load historical data</button> : null}
+                    </div>
+                  ) : null}
+                  <MarketChart candles={visibleCandles} chartType={marketChartType} seriesKey={marketSeriesKey} height="fill" activeTool={activeTool} drawings={overlayDrawings} markers={markers} onAddDrawing={locked ? undefined : addDrawing} selectBarMode={selectBarMode} onSelectBar={onSelectBar} />
+
+                  {replayBarOpen ? (
+                    <div
+                      ref={replayBarRef}
+                      className="bt-replay-float"
+                      style={{ left: replayBarPos.x, top: replayBarPos.y }}
+                      onPointerDown={onReplayBarPointerDown}
+                      onPointerMove={onReplayBarPointerMove}
+                      onPointerUp={onReplayBarPointerUp}
+                      onPointerCancel={onReplayBarPointerUp}
+                    >
+                      <div className="bt-replay-grip" title="Drag replay bar" aria-label="Drag replay bar">
+                        <GripVertical size={14} aria-hidden="true" />
+                      </div>
+                      <button type="button" className={`bt-replay-btn${selectBarMode ? " active" : ""}`} onClick={() => setSelectBarMode((v) => !v)} title="Select bar on chart" aria-pressed={selectBarMode}>
+                        <Crosshair size={13} aria-hidden="true" /><span>Select bar</span>
+                      </button>
+                      <div className="bt-replay-sep" />
+                      <button type="button" className="bt-replay-btn" onClick={stepBack} disabled={marketCandles.length === 0 || replayIndex <= 0} title="Previous candle">
+                        <ChevronLeft size={14} aria-hidden="true" />
+                      </button>
+                      <button type="button" className="bt-replay-btn bt-replay-play" onClick={togglePlay} disabled={marketCandles.length === 0} title={replaying ? "Pause" : "Play"}>
+                        {replaying ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                      </button>
+                      <button type="button" className="bt-replay-btn" onClick={stepForward} disabled={marketCandles.length === 0 || replayIndex >= marketCandles.length - 1} title="Next candle">
+                        <ChevronRight size={14} aria-hidden="true" />
+                      </button>
+                      <div className="bt-replay-sep" />
+                      <label className="bt-speed"><span>Speed</span>
+                        <select className="input bt-select bt-select-speed" value={String(speed)} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+                          {SPEEDS.map((s) => <option key={s} value={s}>{s}x</option>)}
+                        </select>
+                      </label>
+                      <span className="bt-replay-time" title={fmtTs(currentTime)}>{fmtTsShort(currentTime)}</span>
+                      <span className="bt-progress-pill" title="Replay progress">{replayProgress}</span>
+                      <button type="button" className={`bt-replay-btn bt-replay-live${isLiveMode ? " active" : ""}`} onClick={goToLive} title="Exit replay / jump to live">
+                        <SkipForward size={13} aria-hidden="true" /><span>{isLiveMode ? "Live" : "Go Live"}</span>
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </div>
-            ) : null}
 
-            {panelTab === "history" ? (
-              !activeSession || activeSession.trades.length === 0 ? (
-                <div className="empty-row">No simulated trades yet. Use Buy/Sell or Record closed trade.</div>
-              ) : (
-                <div className="table-wrap">
-                  <table className="table table-wide">
-                    <thead><tr><th>#</th><th>Dir</th><th>Status</th><th className="num">Entry</th><th className="num">Exit</th><th className="num">SL</th><th className="num">TP</th><th className="num">P&amp;L</th><th /></tr></thead>
-                    <tbody>
-                      {activeSession.trades.map((t, i) => (
-                        <tr key={t.id} onClick={() => setSelectedTradeId(t.id)} style={{ cursor: "pointer", background: selectedTradeId === t.id ? "rgba(255,255,255,0.04)" : undefined }}>
-                          <td className="num">{i + 1}</td>
-                          <td className="dir">{t.direction === "long" ? "Long" : "Short"}</td>
-                          <td>{t.status}</td>
-                          <td className="num">{fmtNum(t.entryPrice)}</td>
-                          <td className="num">{fmtNum(t.exitPrice)}</td>
-                          <td className="num">{fmtNum(t.stopLoss)}</td>
-                          <td className="num">{fmtNum(t.takeProfit)}</td>
-                          <td className="num" style={{ color: (t.pnl ?? 0) > 0 ? "var(--desktop-win)" : (t.pnl ?? 0) < 0 ? "var(--desktop-loss)" : "var(--desktop-text-secondary)" }}>{fmtMoney(t.pnl)}</td>
-                          <td className="cell-actions"><button type="button" className="btn btn-quiet btn-sm btn-danger" onClick={(e) => { e.stopPropagation(); void deleteTrade(t.id); }}>Delete</button></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              <div className={`bt-drawer${drawerOpen ? " open" : " collapsed"}`}>
+                <div className="bt-drawer-bar">
+                  <div className="bt-drawer-tabs">
+                    {([["positions", `Positions${openTrade ? " (1)" : ""}`], ["history", `Trade History (${activeSession?.trades.length ?? 0})`], ["performance", "Performance"], ["session", "Session"]] as [typeof drawerTab, string][]).map(([id, label]) => (
+                      <button key={id} type="button" className={`bt-drawer-tab${drawerTab === id ? " active" : ""}`} onClick={() => { setDrawerTab(id); setDrawerOpen(true); }}>{label}</button>
+                    ))}
+                  </div>
+                  <div className="bt-drawer-actions">
+                    <button type="button" className="bt-mini-toggle" onClick={() => void saveSession()} disabled={saving || !canPersist || !activeSession}>Save</button>
+                    <button type="button" className="bt-mini-toggle" onClick={() => setDrawerOpen((v) => !v)} aria-label={drawerOpen ? "Collapse drawer" : "Expand drawer"}>{drawerOpen ? "Collapse" : "Expand"}</button>
+                  </div>
                 </div>
-              )
+                {drawerOpen ? (
+                  <div className="bt-drawer-body">
+                    {drawerTab === "positions" ? (
+                      <div className="bt-drawer-pane">
+                        {!openTrade ? <div className="empty-row">No open position. Use Buy/Long or Sell/Short in the trade ticket.</div> : (
+                          <div className="table-wrap"><table className="table table-wide"><thead><tr><th>Symbol</th><th>Dir</th><th className="num">Entry</th><th className="num">Current</th><th className="num">SL</th><th className="num">TP</th><th className="num">Size</th><th className="num">uP&L</th><th /></tr></thead><tbody><tr><td>{openTrade.symbol}</td><td className="dir">{openTrade.direction === "long" ? "Long" : "Short"}</td><td className="num">{fmtNum(openTrade.entryPrice)}</td><td className="num">{fmtNum(currentPrice)}</td><td className="num">{fmtNum(openTrade.stopLoss)}</td><td className="num">{fmtNum(openTrade.takeProfit)}</td><td className="num">{fmtNum(openTrade.size)}</td><td className="num" style={{ color: (openPnl ?? 0) >= 0 ? "var(--desktop-win)" : "var(--desktop-loss)" }}>{fmtMoney(openPnl)}</td><td className="cell-actions"><button type="button" className="btn btn-sm btn-primary" onClick={() => void closeOpenTrade()} disabled={saving}>Close</button></td></tr></tbody></table></div>
+                        )}
+                      </div>
+                    ) : null}
+                    {drawerTab === "history" ? (
+                      <div className="bt-drawer-pane">
+                        {!activeSession || activeSession.trades.length === 0 ? <div className="empty-row">No simulated trades yet.</div> : (
+                          <div className="table-wrap"><table className="table table-wide"><thead><tr><th>#</th><th>Time</th><th>Dir</th><th>Status</th><th className="num">Entry</th><th className="num">Exit</th><th className="num">P&L</th><th /></tr></thead><tbody>{[...activeSession.trades].slice().reverse().map((t, revIdx) => { const i = activeSession.trades.length - revIdx; return (
+                            <tr key={t.id} onClick={() => setSelectedTradeId(t.id)} style={{ cursor: "pointer", background: selectedTradeId === t.id ? "rgba(255,255,255,0.04)" : undefined }}>
+                              <td className="num">{i}</td><td>{fmtTsShort(Math.floor(new Date(t.openedAt).getTime() / 1000))}</td><td className="dir">{t.direction === "long" ? "Long" : "Short"}</td><td>{t.status}</td><td className="num">{fmtNum(t.entryPrice)}</td><td className="num">{fmtNum(t.exitPrice)}</td><td className="num" style={{ color: (t.pnl ?? 0) > 0 ? "var(--desktop-win)" : (t.pnl ?? 0) < 0 ? "var(--desktop-loss)" : "var(--desktop-text-secondary)" }}>{fmtMoney(t.pnl)}</td>
+                            </tr>
+                          ); })}</tbody></table></div>
+                        )}
+                      </div>
+                    ) : null}
+                    {drawerTab === "performance" ? (
+                      <div className="bt-drawer-pane bt-perf-pane">
+                        <div className="bt-perf-chart"><div className="card-meta" style={{ marginBottom: 8 }}>Equity curve (closed trades only).</div><EquityCurve curve={stats.curve} /></div>
+                        <div className="bt-perf-stats">
+                          {[ ["Net P&L", fmtMoney(stats.netPnl)], ["Win rate", `${stats.winRate}%`], ["Trades", `${stats.total} closed / ${stats.openCount} open`], ["Profit factor", String(stats.profitFactor ?? "-")], ["Max DD", `${fmtMoney(-stats.maxDrawdown)} (${stats.maxDrawdownPct}%)`], ["Avg W/L", `${fmtMoney(stats.avgWin)} / ${fmtMoney(stats.avgLoss)}`], ["Expectancy", fmtMoney(stats.expectancy)], ["Gross P/L", `${fmtMoney(stats.grossProfit)} / ${fmtMoney(stats.grossLoss)}`] ].map(([k, v]) => (<div key={k} className="bt-perf-stat"><span className="k">{k}</span><span className="v">{v}</span></div>))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {drawerTab === "session" ? (
+                      <div className="bt-drawer-pane bt-session-pane">
+                        <div className="bt-session-grid">
+                          <label className="field"><span className="field-label">Session</span><select className="input" value={activeSession?.id ?? ""} onChange={(e) => setActiveSessionId(e.target.value)} disabled={sessions.length === 0}>{sessions.length === 0 ? <option value="">No session</option> : sessions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+                          <label className="field"><span className="field-label">Session name</span><input className="input" value={activeSession?.name ?? ""} onChange={(e) => updateSessionLocal({ name: e.target.value })} disabled={!activeSession} /></label>
+                          <label className="field"><span className="field-label">Starting balance</span><input type="number" className="input" value={activeSession?.startingBalance ?? 10000} onChange={(e) => updateSessionLocal({ startingBalance: toNum(e.target.value) ?? 0 })} disabled={!activeSession} /></label>
+                          <label className="field"><span className="field-label">Risk %</span><input type="number" step="0.1" className="input" value={activeSession?.riskPerTradePct ?? 1} onChange={(e) => updateSessionLocal({ riskPerTradePct: toNum(e.target.value) ?? 0 })} disabled={!activeSession} /></label>
+                          <label className="field bt-session-notes"><span className="field-label">Notes</span><input className="input" value={activeSession?.notes ?? ""} onChange={(e) => updateSessionLocal({ notes: e.target.value })} disabled={!activeSession} placeholder="Strategy/rules being tested" /></label>
+                          <div className="bt-session-actions"><button type="button" className="btn btn-sm" onClick={() => void createSession()} disabled={saving}>New session</button><button type="button" className="btn btn-sm btn-primary" onClick={() => void saveSession()} disabled={saving || !canPersist || !activeSession}>Save</button>{activeSession ? <button type="button" className="btn btn-sm btn-danger btn-quiet" onClick={() => void deleteSession(activeSession.id)} disabled={saving}>Delete</button> : null}</div>
+                        </div>
+                        <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>Data source: {marketProvider?.displayName ?? "none"} ({marketProvider?.licenseNote ?? "no provider"}). Replay hides future candles and pauses live ticks. Live mode resumes updates on latest candle.</div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            {watchlistOpen ? (
+              <aside className="bt-right-panel" aria-label="Watchlist and trade ticket">
+                <div className="bt-watchlist-pane">
+                  <div className="bt-pane-head">
+                    <span className="bt-pane-title">Watchlist</span>
+                    <span className="bt-pane-meta">{watchlistSymbols.length}</span>
+                  </div>
+                  <div className="bt-symbol-search">
+                    <input className="input bt-symbol-input" value={symbolQuery} onChange={(e) => setSymbolQuery(e.target.value)} placeholder="Search/add symbol (e.g. SOLUSDT)" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void searchSymbols(); } }} />
+                    <button type="button" className="btn btn-sm" onClick={() => void searchSymbols()} disabled={symbolSearching} aria-label="Search symbols"><Search size={13} aria-hidden="true" /></button>
+                  </div>
+                  {symbolSearchError ? <div className="bt-inline-error">{symbolSearchError}</div> : null}
+                  {symbolResults.length > 0 ? (
+                    <div className="bt-search-results">
+                      {symbolResults.map((r) => (
+                        <button key={r.symbol} type="button" className="bt-search-result" onClick={() => { selectSymbol(r.symbol); setSymbolResults([]); setSymbolQuery(""); }}>
+                          <span>{r.symbol}</span><span className="muted">Add</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="bt-watchlist-list">
+                    {watchlistSymbols.map((s) => {
+                      const p = watchPrices[s];
+                      const active = s === marketSymbol;
+                      const change = p?.changePct;
+                      return (
+                        <button key={s} type="button" className={`bt-watch-item${active ? " active" : ""}`} onClick={() => selectSymbol(s)} aria-pressed={active}>
+                          <span className="bt-watch-sym">{s}</span>
+                          <span className="bt-watch-price">{p ? fmtNum(p.price) : "-"}</span>
+                          <span className={`bt-watch-chg ${change != null ? (change >= 0 ? "is-win" : "is-loss") : ""}`}>{change != null ? `${change >= 0 ? "+" : ""}${change.toFixed(2)}%` : ""}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="bt-ticket-pane">
+                  <div className="bt-pane-head">
+                    <span className="bt-pane-title">Trade Ticket</span>
+                    <span className="bt-pane-meta">{openTrade ? "Position open" : "Flat"}</span>
+                  </div>
+
+                  <div className="bt-ticket-body">
+                    <div className="bt-ticket-row">
+                      <button type="button" className="bt-exec-btn sell" onClick={() => { setEntry(currentPrice != null ? String(currentPrice) : entry); void addTrade("open", "short"); }} disabled={saving || !currentPrice || !!openTrade} title="Open short at replay price">Sell / Short</button>
+                      <button type="button" className="bt-exec-btn buy" onClick={() => { setEntry(currentPrice != null ? String(currentPrice) : entry); void addTrade("open", "long"); }} disabled={saving || !currentPrice || !!openTrade} title="Open long at replay price">Buy / Long</button>
+                    </div>
+                    <div className="bt-ticket-grid">
+                      <label className="bt-exec-field"><span>Size</span><input type="number" step="any" className="input bt-exec-input" value={size} onChange={(e) => setSize(e.target.value)} /></label>
+                      <label className="bt-exec-field"><span>Entry</span><input type="number" step="any" className="input bt-exec-input" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder={currentPrice != null ? String(currentPrice) : ""} /></label>
+                      <label className="bt-exec-field"><span>SL</span><input type="number" step="any" className="input bt-exec-input" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="optional" /></label>
+                      <label className="bt-exec-field"><span>TP</span><input type="number" step="any" className="input bt-exec-input" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="optional" /></label>
+                    </div>
+                    <button type="button" className="bt-exec-btn flat bt-close-full" onClick={() => void closeOpenTrade()} disabled={saving || !openTrade} title="Close open position at replay price">Close / Flatten</button>
+                    <div className="bt-exec-status">
+                      {openTrade ? (
+                        <>
+                          <span className={`bt-pos-badge ${openTrade.direction}`}>{openTrade.direction.toUpperCase()}</span>
+                          <span>{openTrade.symbol} @ {fmtNum(openTrade.entryPrice)}</span>
+                          <span className={openPnl != null && openPnl >= 0 ? "is-win" : "is-loss"}>uP&L {fmtMoney(openPnl)}</span>
+                        </>
+                      ) : <span className="muted">No open position</span>}
+                    </div>
+
+
+                  </div>
+                </div>
+              </aside>
             ) : null}
           </div>
-        </div>
-
-        <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-          Historical data source: {marketProvider?.displayName ?? "none"} ({marketProvider?.licenseNote ?? "no provider"}). Replay uses loaded historical candles only; future candles stay hidden until replay advances. Trades are manual and stored locally.
         </div>
       </div>
     </div>

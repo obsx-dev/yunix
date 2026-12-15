@@ -1,67 +1,54 @@
-import React from 'react';
-import ScrollReveal from './ScrollReveal';
+﻿import ScrollReveal from './ScrollReveal';
 import AnimatedCounter from './AnimatedCounter';
-import ParallaxLayer from './ParallaxLayer';
-import { Users, Award, BookOpen, TrendingUp } from 'lucide-react';
+import { Users, Shield, HardDrive, Sparkles } from 'lucide-react';
 
 interface StatsSectionProps {
   userCount: number;
 }
 
-const stats = [
-  { icon: Users, label: "Active Traders", value: 100, suffix: "+", dynamic: true },
-  { icon: Award, label: "Success Rate", value: 95, suffix: "%", dynamic: false },
-  { icon: BookOpen, label: "Expert Courses", value: 50, suffix: "+", dynamic: false },
-  { icon: TrendingUp, label: "Trades Analyzed", value: 10000, suffix: "+", dynamic: false },
-];
-
 export default function StatsSection({ userCount }: StatsSectionProps) {
-  return (
-    <section className="relative py-20 lg:py-32 px-4 sm:px-6 lg:px-8 overflow-hidden">
-      {/* Parallax background */}
-      <ParallaxLayer speed={0.1} className="absolute inset-0 pointer-events-none">
-        <div 
-          className="absolute inset-0 opacity-30"
-          style={{ 
-            background: 'radial-gradient(ellipse at center, hsl(var(--primary) / 0.1) 0%, transparent 70%)' 
-          }}
-        />
-      </ParallaxLayer>
+  const safeCount = userCount > 0 ? userCount : 60;
+  const items = [
+    { icon: Users, label: 'Traders signed up', value: safeCount, suffix: '+', numeric: true },
+    { icon: HardDrive, label: 'Local-first storage', text: 'On your device', numeric: false },
+    { icon: Shield, label: 'Data privacy', text: 'No harvesting', numeric: false },
+    { icon: Sparkles, label: 'Built for discipline', text: 'Journal. Review. Improve.', numeric: false },
+  ];
 
-      <div className="max-w-6xl mx-auto relative z-10">
+  return (
+    <section className="relative py-20 lg:py-28 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse at center, hsl(var(--primary) / 0.08) 0%, transparent 70%)' }} />
+      <div className="max-w-7xl mx-auto relative z-10">
         <ScrollReveal direction="up">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Trusted by Traders <span className="gradient-text">Worldwide</span>
+          <div className="max-w-2xl mb-12">
+            <div className="flex items-center gap-3 mb-5">
+              <span className="h-px w-8 bg-primary/70" />
+              <span className="text-[11px] font-semibold tracking-[0.18em] uppercase text-muted-foreground">Why Yunix</span>
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] mb-4">
+              Built for traders who value <span className="text-primary">clarity</span>
             </h2>
-            <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-              Join a growing community of successful traders
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              A focused trading workspace with honest numbers and privacy-first foundations.
             </p>
           </div>
         </ScrollReveal>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
-          {stats.map((stat, index) => (
-            <ScrollReveal key={index} direction="scale" delay={index * 100}>
-              <div className="group relative p-6 lg:p-8 rounded-2xl bg-card/50 border border-border/50 backdrop-blur-sm text-center hover:bg-card hover:border-primary/30 transition-all duration-300 hover:-translate-y-2">
-                {/* Icon */}
-                <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-primary/10 mb-4 group-hover:scale-110 transition-transform duration-300">
-                  <stat.icon className="h-6 w-6 text-primary" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+          {items.map((stat, index) => (
+            <ScrollReveal key={stat.label} direction="up" delay={index * 100}>
+              <div className="group relative h-full p-6 rounded-2xl bg-card/60 border border-border hover:border-primary/25 transition-colors duration-300">
+                <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-primary/10 border border-primary/20 mb-5">
+                  <stat.icon className="h-5 w-5 text-primary" />
                 </div>
-                
-                {/* Counter */}
-                <div className="text-3xl sm:text-4xl lg:text-5xl font-bold text-primary mb-2">
-                  <AnimatedCounter 
-                    target={stat.dynamic ? userCount : stat.value} 
-                    suffix={stat.suffix} 
-                    duration={2500} 
-                  />
+                <div className="font-display text-2xl sm:text-3xl font-bold text-foreground mb-2">
+                  {stat.numeric ? (
+                    <span className="text-primary"><AnimatedCounter target={stat.value as number} suffix={stat.suffix} duration={2200} /></span>
+                  ) : (
+                    <span className="text-foreground">{stat.text}</span>
+                  )}
                 </div>
-                
-                {/* Label */}
-                <div className="text-sm sm:text-base text-muted-foreground font-medium">
-                  {stat.label}
-                </div>
+                <div className="text-sm text-muted-foreground font-medium">{stat.label}</div>
               </div>
             </ScrollReveal>
           ))}

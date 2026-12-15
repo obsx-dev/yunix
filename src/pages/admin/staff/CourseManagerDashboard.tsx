@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { useNavigate } from 'react-router-dom';
 import { useStaffPermissions } from '@/hooks/useStaffPermissions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -262,15 +263,16 @@ export default function CourseManagerDashboard() {
       setCourseForm({ title: '', description: '', category: '', level: 'beginner', hours: 0, video_url: '', published: false });
       setThumbnailFile(null);
       fetchCourses();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteCourse = async (courseId: string) => {
-    if (!confirm('Are you sure you want to delete this course? All lessons will be deleted.')) return;
+    const ok = await showConfirmCard({ title: 'Delete course', message: 'Are you sure you want to delete this course? All lessons will be deleted.', confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     const { error } = await supabase.from('courses').delete().eq('id', courseId);
     
@@ -318,15 +320,16 @@ export default function CourseManagerDashboard() {
       setEditingLesson(null);
       setLessonForm({ title: '', content: '', video_url: '', order_index: lessons.length });
       fetchLessons(selectedCourse.id);
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteLesson = async (lessonId: string) => {
-    if (!confirm('Are you sure you want to delete this lesson?')) return;
+    const ok = await showConfirmCard({ title: 'Delete lesson', message: 'Are you sure you want to delete this lesson?', confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
     
@@ -391,15 +394,16 @@ export default function CourseManagerDashboard() {
       setCertFile(null);
       fetchCertificates();
       fetchStudentProgress();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteCertificate = async (certId: string, userName: string) => {
-    if (!confirm(`Are you sure you want to delete the certificate for ${userName}? This action cannot be undone.`)) return;
+    const ok = await showConfirmCard({ title: 'Delete certificate', message: `Are you sure you want to delete the certificate for ${userName}? This action cannot be undone.`, confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     const { error } = await supabase.from('final_certificates').delete().eq('id', certId);
     
@@ -440,8 +444,8 @@ export default function CourseManagerDashboard() {
       setSelectedCertificate(null);
       fetchCertificates();
       fetchStudentProgress();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }

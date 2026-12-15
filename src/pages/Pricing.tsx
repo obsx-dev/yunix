@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, LineChart } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
@@ -31,30 +31,30 @@ const valueProps = [
   {
     title: "Data-driven insights",
     description: "Stop guessing. See exactly what's working and what's not with advanced analytics.",
-    gradient: "from-blue-500/20 to-blue-500/5",
-    borderColor: "border-blue-500/20",
-    hoverBorder: "hover:border-blue-500/40"
+    gradient: "from-primary/15 to-primary/5",
+    borderColor: "border-primary/20",
+    hoverBorder: "hover:border-primary/40"
   },
   {
     title: "Save hours weekly",
     description: "AI-powered automation handles the tedious work so you focus on trading.",
-    gradient: "from-purple-500/20 to-purple-500/5",
-    borderColor: "border-purple-500/20",
-    hoverBorder: "hover:border-purple-500/40"
+    gradient: "from-primary/12 to-primary/5",
+    borderColor: "border-primary/20",
+    hoverBorder: "hover:border-primary/40"
   },
   {
     title: "Proven performance",
     description: "Join thousands of traders improving consistency and hitting funded goals.",
-    gradient: "from-emerald-500/20 to-emerald-500/5",
-    borderColor: "border-emerald-500/20",
-    hoverBorder: "hover:border-emerald-500/40"
+    gradient: "from-primary/10 to-primary/5",
+    borderColor: "border-primary/20",
+    hoverBorder: "hover:border-primary/40"
   }
 ];
 
 const faqs = [
   {
     question: "Can I upgrade or downgrade anytime?",
-    answer: "Absolutely. Switch plans whenever you want. We'll prorate charges instantly—no waiting periods, no penalties."
+    answer: "Absolutely. Switch plans whenever you want. We'll prorate charges instantlyâ€”no waiting periods, no penalties."
   },
   {
     question: "What happens to my data if I cancel?",
@@ -82,8 +82,8 @@ export default function Pricing() {
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       {/* Background gradients */}
-      <div className="absolute top-0 left-0 right-0 h-[600px] bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(59,130,246,0.08),transparent)] dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(59,130,246,0.15),transparent)] pointer-events-none" />
-      <div className="absolute top-[20%] right-[-10%] w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(168,85,247,0.04),transparent)] dark:bg-[radial-gradient(circle,rgba(168,85,247,0.08),transparent)] rounded-full blur-[60px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[600px] bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(250,140,56,0.14),transparent)] pointer-events-none" />
+      <div className="absolute top-[20%] right-[-10%] w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(217,107,0,0.10),transparent)] rounded-full blur-[60px] pointer-events-none" />
 
       {/* Navigation */}
       <header className="fixed top-0 left-0 right-0 z-50 bg-background/50 backdrop-blur-lg border-b border-border/50">
@@ -103,8 +103,8 @@ export default function Pricing() {
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-32 pb-20">
         {/* Header */}
         <div className="text-center mb-20">
-          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500/10 to-purple-500/10 border border-indigo-500/20 px-5 py-2 rounded-full mb-8">
-            <span className="bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent text-sm font-medium tracking-wide">
+          <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 px-5 py-2 rounded-full mb-8">
+            <span className="bg-gradient-to-r from-primary to-orange-500 bg-clip-text text-transparent text-sm font-medium tracking-wide">
               PRICING
             </span>
           </div>
@@ -124,7 +124,7 @@ export default function Pricing() {
               onClick={() => setIsYearly(false)}
               className={`px-7 py-2.5 rounded-full text-sm font-medium transition-all ${
                 !isYearly
-                  ? "bg-blue-500/15 text-blue-500 dark:text-blue-400 border border-blue-500/30"
+                  ? "bg-primary/15 text-primary border border-primary/30"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -134,13 +134,13 @@ export default function Pricing() {
               onClick={() => setIsYearly(true)}
               className={`px-7 py-2.5 rounded-full text-sm font-medium transition-all ${
                 isYearly
-                  ? "bg-blue-500/15 text-blue-500 dark:text-blue-400 border border-blue-500/30"
+                  ? "bg-primary/15 text-primary border border-primary/30"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Annual
             </button>
-            <div className="absolute -right-20 top-1/2 -translate-y-1/2 bg-gradient-to-r from-emerald-500 to-emerald-600 px-3 py-1.5 rounded-full text-xs font-semibold text-white shadow-lg shadow-emerald-500/30">
+            <div className="absolute -right-20 top-1/2 -translate-y-1/2 bg-gradient-to-r from-primary to-orange-600 px-3 py-1.5 rounded-full text-xs font-semibold text-white shadow-lg shadow-primary/30">
               SAVE 20%
             </div>
           </div>
@@ -149,7 +149,7 @@ export default function Pricing() {
         {/* Pricing Cards */}
         <div className="grid lg:grid-cols-3 gap-6 mb-24">
           {/* Free Plan */}
-          <div className="bg-gradient-to-br from-muted/50 to-muted/30 border border-border/50 rounded-3xl p-8 backdrop-blur-sm hover:border-indigo-500/30 transition-all hover:-translate-y-2">
+          <div className="bg-gradient-to-br from-muted/50 to-muted/30 border border-border/50 rounded-3xl p-8 backdrop-blur-sm hover:border-primary/30 transition-all hover:-translate-y-2">
             <div className="flex items-center gap-2 mb-6">
               <div className="w-2 h-2 rounded-full bg-muted-foreground/60" />
               <h3 className="text-lg font-medium text-muted-foreground tracking-wide">FREE</h3>
@@ -170,8 +170,8 @@ export default function Pricing() {
               <ul className="space-y-4">
                 {features.free.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Check className="h-3 w-3 text-blue-500" />
+                    <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Check className="h-3 w-3 text-primary" />
                     </div>
                     <span className="text-foreground/80 text-sm">{feature}</span>
                   </li>
@@ -189,13 +189,13 @@ export default function Pricing() {
           </div>
 
           {/* Starter Plan - Featured */}
-          <div className="bg-gradient-to-br from-card/80 to-muted/60 border-2 border-indigo-500/50 rounded-3xl p-8 backdrop-blur-xl relative lg:scale-105 shadow-2xl shadow-blue-500/20">
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-500 to-indigo-500 px-6 py-2 rounded-full text-xs font-semibold text-white shadow-lg shadow-blue-500/40">
+          <div className="bg-gradient-to-br from-card/80 to-muted/60 border-2 border-primary/50 rounded-3xl p-8 backdrop-blur-xl relative lg:scale-105 shadow-2xl shadow-primary/20">
+            <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary to-orange-600 px-6 py-2 rounded-full text-xs font-semibold text-white shadow-lg shadow-primary/40">
               RECOMMENDED
             </div>
 
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-2 h-2 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-lg shadow-blue-500/60" />
+              <div className="w-2 h-2 rounded-full bg-gradient-to-r from-primary to-orange-600 shadow-lg shadow-primary/60" />
               <h3 className="text-lg font-medium text-foreground tracking-wide">STARTER</h3>
             </div>
 
@@ -211,13 +211,13 @@ export default function Pricing() {
               For serious traders ready to analyze performance and improve consistency.
             </p>
 
-            <div className="border-t border-indigo-500/20 pt-8 mb-8">
+            <div className="border-t border-primary/20 pt-8 mb-8">
               <p className="text-muted-foreground text-xs font-medium mb-4 tracking-wide">EVERYTHING IN FREE, PLUS</p>
               <ul className="space-y-4">
                 {features.starter.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-indigo-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Check className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
+                    <div className="w-5 h-5 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Check className="h-3 w-3 text-primary" />
                     </div>
                     <span className="text-foreground text-sm font-medium">{feature}</span>
                   </li>
@@ -234,9 +234,9 @@ export default function Pricing() {
           </div>
 
           {/* Pro Plan */}
-          <div className="bg-gradient-to-br from-muted/50 to-muted/30 border border-border/50 rounded-3xl p-8 backdrop-blur-sm hover:border-purple-500/30 transition-all hover:-translate-y-2">
+          <div className="bg-gradient-to-br from-muted/50 to-muted/30 border border-border/50 rounded-3xl p-8 backdrop-blur-sm hover:border-primary/30 transition-all hover:-translate-y-2">
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-2 h-2 rounded-full bg-gradient-to-r from-purple-400 to-pink-500 shadow-lg shadow-purple-500/40" />
+              <div className="w-2 h-2 rounded-full bg-gradient-to-r from-primary to-orange-500 shadow-lg shadow-primary/40" />
               <h3 className="text-lg font-medium text-foreground tracking-wide">PRO</h3>
             </div>
 
@@ -257,8 +257,8 @@ export default function Pricing() {
               <ul className="space-y-4">
                 {features.pro.map((feature) => (
                   <li key={feature} className="flex items-start gap-3">
-                    <div className="w-5 h-5 rounded-full bg-purple-500/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Check className="h-3 w-3 text-purple-500 dark:text-purple-400" />
+                    <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Check className="h-3 w-3 text-primary" />
                     </div>
                     <span className="text-foreground/80 text-sm">{feature}</span>
                   </li>
@@ -280,8 +280,8 @@ export default function Pricing() {
         <div className="flex flex-wrap justify-center gap-6 mb-24">
           {["No hidden fees", "Cancel anytime", "14-day money back"].map((badge) => (
             <div key={badge} className="flex items-center gap-2.5 bg-muted/40 border border-border/50 px-5 py-3 rounded-full backdrop-blur-sm">
-              <div className="w-5 h-5 rounded-full border-2 border-emerald-500 flex items-center justify-center">
-                <Check className="h-3 w-3 text-emerald-500" />
+              <div className="w-5 h-5 rounded-full border-2 border-primary flex items-center justify-center">
+                <Check className="h-3 w-3 text-primary" />
               </div>
               <span className="text-muted-foreground text-sm">{badge}</span>
             </div>
@@ -306,7 +306,7 @@ export default function Pricing() {
                 className={`bg-gradient-to-br ${prop.gradient} ${prop.borderColor} ${prop.hoverBorder} border rounded-2xl p-8 text-center transition-all hover:-translate-y-1`}
               >
                 <div className="w-16 h-16 bg-foreground/5 rounded-2xl flex items-center justify-center mx-auto mb-5">
-                  <LineChart className="h-8 w-8 text-blue-500 dark:text-blue-400" />
+                  <LineChart className="h-8 w-8 text-primary" />
                 </div>
                 <h3 className="text-lg font-medium text-foreground mb-3">{prop.title}</h3>
                 <p className="text-muted-foreground text-sm leading-relaxed">{prop.description}</p>
@@ -336,3 +336,4 @@ export default function Pricing() {
     </div>
   );
 }
+

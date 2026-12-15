@@ -8,7 +8,7 @@ interface Props {
 
 export default function ChartsWatchlist({ symbols, selected, onSelect }: Props) {
   return (
-    <aside className="charts-watchlist" aria-label="Watchlist">
+    <aside className="charts-watchlist bt-watchlist-rail" aria-label="Watchlist">
       <div className="charts-watchlist-head">
         <span className="charts-watchlist-title">Watchlist</span>
         <span className="charts-watchlist-meta">{symbols.length}</span>

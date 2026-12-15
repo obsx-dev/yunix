@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -225,7 +226,8 @@ export function StaffRemindersPanel() {
   };
 
   const handleDeleteReminder = async (reminderId: string) => {
-    if (!confirm('Are you sure you want to delete this reminder?')) return;
+    const ok = await showConfirmCard({ title: 'Delete reminder', message: 'Are you sure you want to delete this reminder?', confirmText: 'Delete', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase

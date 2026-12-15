@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { showConfirmCard } from '@/lib/uiDialogs';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -144,8 +145,8 @@ export default function RoleManagementPanel() {
       setEditingStaff(null);
       setFormData({ name: '', email: '', role_id: '' });
       loadData();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
@@ -163,13 +164,14 @@ export default function RoleManagementPanel() {
       const newRole = roles.find(r => r.id === newRoleId);
       toast({ title: 'Success', description: `Role changed to ${newRole?.name}` });
       loadData();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 
   const handleRemoveStaff = async (staffId: string) => {
-    if (!confirm('Are you sure you want to remove this staff member?')) return;
+    const ok = await showConfirmCard({ title: 'Remove staff member', message: 'Are you sure you want to remove this staff member?', confirmText: 'Remove', cancelText: 'Cancel', variant: 'danger' });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
@@ -180,8 +182,8 @@ export default function RoleManagementPanel() {
       if (error) throw error;
       toast({ title: 'Success', description: 'Staff member removed' });
       loadData();
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: (error instanceof Error ? error.message : String(error)), variant: 'destructive' });
     }
   };
 

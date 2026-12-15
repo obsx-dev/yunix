@@ -1,5 +1,6 @@
 ﻿import React, { useMemo, useState } from "react";
 import type { Trade, TradeFormValues } from "../lib/tradeTypes";
+import { showConfirmCard } from "@/lib/uiDialogs";
 import {
   computePnl,
   deriveResult,
@@ -39,8 +40,11 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
   const [form, setForm] = useState<TradeFormValues>(emptyForm());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [resultFilter, setResultFilter] = useState<"all" | "win" | "loss" | "open">("all");
+  const [directionFilter, setDirectionFilter] = useState<"all" | "long" | "short">("all");
   const [notice, setNotice] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const sorted = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -49,14 +53,95 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
       const db = `${b.date} ${b.time}`;
       return db.localeCompare(da) || b.createdAt - a.createdAt;
     });
-    if (!q) return list;
-    return list.filter((t) =>
-      [t.symbol, t.direction, t.setup, t.notes, t.tags.join(" "), t.date]
+    return list.filter((t) => {
+      const r = deriveResult(t.pnl);
+      if (resultFilter !== "all" && r !== resultFilter) return false;
+      if (directionFilter !== "all" && t.direction !== directionFilter) return false;
+      if (!q) return true;
+      return [t.symbol, t.direction, t.setup, t.notes, t.tags.join(" "), t.date, t.session, t.emotion, t.reviewNote]
         .join(" ")
         .toLowerCase()
-        .includes(q),
-    );
-  }, [trades, filter]);
+        .includes(q);
+    });
+  }, [trades, filter, resultFilter, directionFilter]);
+
+  const junkTrades = useMemo(() => trades.filter((t) => {
+    const symbol = (t.symbol || "").trim().toUpperCase();
+    const hasSymbol = !!symbol && symbol !== "UNKNOWN";
+    const hasPrices = t.entryPrice != null || t.exitPrice != null;
+    const hasSize = t.size != null;
+    const hasPnl = t.pnl != null;
+    const hasFees = t.fees != null;
+    const hasNotes = !!(t.notes && t.notes.trim());
+    const hasSetup = !!(t.setup && t.setup.trim());
+    return !(hasSymbol || hasPrices || hasSize || hasPnl || hasFees || hasNotes || hasSetup);
+  }), [trades]);
+
+  const handleCleanupJunk = async () => {
+    if (junkTrades.length === 0) return;
+    const ok = await showConfirmCard({
+      title: "Remove junk trades",
+      message: `Delete ${junkTrades.length} empty/import-junk trade${junkTrades.length === 1 ? "" : "s"} (UNKNOWN symbol, no prices/size/P&L/notes)? This cannot be undone.`,
+      confirmText: "Delete junk trades",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (!ok) return;
+    const junkIds = new Set(junkTrades.map((t) => t.id));
+    try {
+      await onSave(trades.filter((t) => !junkIds.has(t.id)));
+      setSelectedIds((prev) => { const next = new Set(prev); junkIds.forEach((id) => next.delete(id)); return next; });
+      setNotice(`Removed ${junkTrades.length} junk trade${junkTrades.length === 1 ? "" : "s"}.`);
+    } catch {
+      // parent surfaces storage error
+    }
+  };
+
+  const visibleIds = useMemo(() => sorted.map((t) => t.id), [sorted]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someVisibleSelected = visibleIds.some((id) => selectedIds.has(id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const handleDeleteSelected = async () => {
+    const ids = trades.filter((t) => selectedIds.has(t.id)).map((t) => t.id);
+    if (ids.length === 0) return;
+    const ok = await showConfirmCard({
+      title: "Delete selected trades",
+      message: `Delete ${ids.length} selected trade${ids.length === 1 ? "" : "s"}? This cannot be undone.`,
+      confirmText: "Delete selected",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (!ok) return;
+    const del = new Set(ids);
+    try {
+      await onSave(trades.filter((t) => !del.has(t.id)));
+      setSelectedIds(new Set());
+      if (editingId && del.has(editingId)) reset();
+      setNotice(`Deleted ${ids.length} trade${ids.length === 1 ? "" : "s"}.`);
+    } catch {
+      // parent surfaces storage error
+    }
+  };
 
   const set = (k: keyof TradeFormValues, v: string) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -75,6 +160,17 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
       size: toNum(form.size),
       fees: toNum(form.fees),
     });
+  }, [form]);
+
+  const liveR = useMemo(() => {
+    const entry = toNum(form.entryPrice);
+    const exit = toNum(form.exitPrice);
+    const sl = toNum(form.stopLoss);
+    if (entry == null || exit == null || sl == null) return null;
+    const risk = form.direction === "long" ? entry - sl : sl - entry;
+    if (risk <= 0) return null;
+    const reward = form.direction === "long" ? exit - entry : entry - exit;
+    return reward / risk;
   }, [form]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -108,9 +204,17 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
   const handleDelete = async (id: string) => {
     const t = trades.find((x) => x.id === id);
     const label = t ? `${t.symbol} ${t.date}` : "this trade";
-    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
+    const ok = await showConfirmCard({
+      title: "Delete trade",
+      message: `Delete ${label}? This cannot be undone.`,
+      confirmText: "Delete",
+      cancelText: "Cancel",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await onSave(trades.filter((x) => x.id !== id));
+      setSelectedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
       if (editingId === id) reset();
       setNotice("Trade deleted.");
     } catch {
@@ -158,6 +262,7 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
               P&amp;L{" "}
               <span style={{ color: resultColor(livePnl) }}>{formatMoney(livePnl)}</span>
               <span className="muted"> {form.pnl.trim() ? "manual" : "auto"}</span>
+              {liveR != null && <span className="muted"> · R {liveR >= 0 ? "+" : ""}{liveR.toFixed(2)}</span>}
             </div>
           </div>
 
@@ -178,12 +283,61 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
             <Field label="Fees"><input type="number" step="any" className="input" value={form.fees} onChange={(e) => set("fees", e.target.value)} placeholder="0" /></Field>
             <Field label="P&L override"><input type="number" step="any" className="input" value={form.pnl} onChange={(e) => set("pnl", e.target.value)} placeholder="Auto" /></Field>
             <Field label="Setup / strategy"><input className="input" value={form.setup} onChange={(e) => set("setup", e.target.value)} placeholder="Breakout, pullback" /></Field>
+            <Field label="Stop loss"><input type="number" step="any" className="input" value={form.stopLoss} onChange={(e) => set("stopLoss", e.target.value)} placeholder="Optional" /></Field>
+            <Field label="Take profit"><input type="number" step="any" className="input" value={form.takeProfit} onChange={(e) => set("takeProfit", e.target.value)} placeholder="Optional" /></Field>
+
+            <Field label="Session">
+              <select className="input" value={form.session} onChange={(e) => set("session", e.target.value)}>
+                <option value="">Select</option>
+                <option value="Asia">Asia</option>
+                <option value="London">London</option>
+                <option value="New York">New York</option>
+                <option value="London Close">London Close</option>
+                <option value="Other">Other</option>
+              </select>
+            </Field>
+            <Field label="Emotion">
+              <select className="input" value={form.emotion} onChange={(e) => set("emotion", e.target.value)}>
+                <option value="">Select</option>
+                <option value="Calm">Calm</option>
+                <option value="Confident">Confident</option>
+                <option value="Anxious">Anxious</option>
+                <option value="FOMO">FOMO</option>
+                <option value="Revenge">Revenge</option>
+                <option value="Frustrated">Frustrated</option>
+                <option value="Neutral">Neutral</option>
+              </select>
+            </Field>
+            <Field label="Confidence (1-5)"><input type="number" min="1" max="5" step="1" className="input" value={form.confidence} onChange={(e) => set("confidence", e.target.value)} placeholder="3" /></Field>
+            <Field label="Followed rules">
+              <select className="input" value={form.followedRules} onChange={(e) => set("followedRules", e.target.value)}>
+                <option value="">Select</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </Field>
             <Field label="Tags" span={2}><input className="input" value={form.tags} onChange={(e) => set("tags", e.target.value)} placeholder="news, A-setup, NY" /></Field>
 
-            <Field label="Notes" span={6}>
+            <Field label="Notes" span={3}>
               <textarea className="input" value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="What happened, what you would repeat" rows={3} />
             </Field>
+            <Field label="Post-trade review" span={3}>
+              <textarea className="input" value={form.reviewNote} onChange={(e) => set("reviewNote", e.target.value)} placeholder="What did you learn? What would you do differently?" rows={3} />
+            </Field>
+            <Field label="Screenshot paths / URLs (one per line)" span={6}>
+              <textarea className="input" value={form.screenshots} onChange={(e) => set("screenshots", e.target.value)} placeholder="C:\screenshots\entry.png&#10;https://..." rows={2} />
+            </Field>
           </div>
+
+          {form.screenshots.trim() && (
+            <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {form.screenshots.split(/[\n,]/).map((s) => s.trim()).filter(Boolean).map((src, i) => (
+                <a key={i} href={src} target="_blank" rel="noreferrer" className="btn btn-quiet btn-sm" title={src}>
+                  Screenshot {i + 1}
+                </a>
+              ))}
+            </div>
+          )}
 
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -198,15 +352,38 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
         )}
 
         <div className="card">
-          <div className="card-head">
+          <div className="card-head" style={{ gap: 12, flexWrap: "wrap" }}>
             <div className="card-title">Trade history</div>
-            <input
-              className="input filter-input"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter by symbol, setup, tag or note"
-              aria-label="Filter trades"
-            />
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginLeft: "auto" }}>
+              {selectedIds.size > 0 ? (
+                <button type="button" className="btn" style={{ borderColor: "rgba(239,68,68,0.35)", color: "#f87171" }} onClick={() => void handleDeleteSelected()} disabled={saving}>
+                  Delete selected ({selectedIds.size})
+                </button>
+              ) : null}
+              {junkTrades.length > 0 ? (
+                <button type="button" className="btn" style={{ borderColor: "rgba(239,68,68,0.35)", color: "#f87171" }} onClick={() => void handleCleanupJunk()} disabled={saving}>
+                  Remove junk ({junkTrades.length})
+                </button>
+              ) : null}
+              <select className="input" style={{ width: 130 }} value={resultFilter} onChange={(e) => setResultFilter(e.target.value as "all" | "win" | "loss" | "open")} aria-label="Filter by result">
+                <option value="all">All results</option>
+                <option value="win">Wins</option>
+                <option value="loss">Losses</option>
+                <option value="open">Open</option>
+              </select>
+              <select className="input" style={{ width: 120 }} value={directionFilter} onChange={(e) => setDirectionFilter(e.target.value as "all" | "long" | "short")} aria-label="Filter by direction">
+                <option value="all">All sides</option>
+                <option value="long">Long</option>
+                <option value="short">Short</option>
+              </select>
+              <input
+                className="input filter-input"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Filter symbol, setup, tag, note..."
+                aria-label="Filter trades"
+              />
+            </div>
           </div>
 
           {sorted.length === 0 ? (
@@ -218,6 +395,15 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
               <table className="table table-wide">
                 <thead>
                   <tr>
+                    <th style={{ width: 36 }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all trades"
+                        checked={allVisibleSelected}
+                        ref={(el) => { if (el) el.indeterminate = someVisibleSelected && !allVisibleSelected; }}
+                        onChange={toggleSelectAllVisible}
+                      />
+                    </th>
                     <th>Date</th>
                     <th>Symbol</th>
                     <th>Direction</th>
@@ -235,7 +421,15 @@ export default function TradeJournalPage({ trades, onSave, saving, canPersist }:
                   {sorted.map((t) => {
                     const r = deriveResult(t.pnl);
                     return (
-                      <tr key={t.id}>
+                      <tr key={t.id} style={selectedIds.has(t.id) ? { background: "rgba(139,92,246,0.08)" } : undefined}>
+                        <td style={{ width: 36 }}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select trade ${t.symbol || t.id}`}
+                            checked={selectedIds.has(t.id)}
+                            onChange={() => toggleSelectOne(t.id)}
+                          />
+                        </td>
                         <td className="num cell-left">
                           {t.date}
                           {t.time ? <span className="muted"> {t.time}</span> : null}

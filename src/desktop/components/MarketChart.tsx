@@ -42,6 +42,8 @@ interface Props {
   drawings?: ChartDrawing[];
   markers?: ChartMarker[];
   onAddDrawing?: (drawing: ChartDrawing) => void;
+  selectBarMode?: boolean;
+  onSelectBar?: (time: number) => void;
 }
 
 function toUtc(ts: number): UTCTimestamp {
@@ -91,6 +93,8 @@ export default function MarketChart({
   drawings = [],
   markers = [],
   onAddDrawing,
+  selectBarMode = false,
+  onSelectBar,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -106,9 +110,13 @@ export default function MarketChart({
   const pendingTrendRef = useRef<{ time: number; price: number } | null>(null);
   const activeToolRef = useRef<DrawingTool>(activeTool);
   const onAddDrawingRef = useRef(onAddDrawing);
+  const selectBarModeRef = useRef(selectBarMode);
+  const onSelectBarRef = useRef(onSelectBar);
 
   useEffect(() => { activeToolRef.current = activeTool; }, [activeTool]);
   useEffect(() => { onAddDrawingRef.current = onAddDrawing; }, [onAddDrawing]);
+  useEffect(() => { selectBarModeRef.current = selectBarMode; }, [selectBarMode]);
+  useEffect(() => { onSelectBarRef.current = onSelectBar; }, [onSelectBar]);
   useEffect(() => { if (activeTool !== "trendline") pendingTrendRef.current = null; }, [activeTool]);
 
   // Create chart once
@@ -164,13 +172,17 @@ export default function MarketChart({
       const tool = activeToolRef.current;
       const main = mainSeriesRef.current;
       if (!main || !param.point) return;
+      const time = param.time as unknown as number | undefined;
+      if (selectBarModeRef.current && time != null && Number.isFinite(Number(time))) {
+        onSelectBarRef.current?.(Number(time));
+        return;
+      }
       if (tool === "hline") {
         const price = main.coordinateToPrice(param.point.y);
         if (price == null || !Number.isFinite(price)) return;
         onAddDrawingRef.current?.({ id: uid(), type: "hline", price: Number(price) });
       } else if (tool === "trendline") {
         const price = main.coordinateToPrice(param.point.y);
-        const time = param.time as unknown as number | undefined;
         if (price == null || !Number.isFinite(price) || time == null || !Number.isFinite(Number(time))) return;
         const p = { time: Number(time), price: Number(price) };
         const pending = pendingTrendRef.current;
@@ -297,9 +309,9 @@ export default function MarketChart({
     if (!chart || !main || !volume) return;
 
     const sorted = candles;
+    const seriesChanged = seriesKey !== lastSeriesKeyRef.current || lastDataLenRef.current === 0;
     const needsFullReset =
-      seriesKey !== lastSeriesKeyRef.current ||
-      lastDataLenRef.current === 0 ||
+      seriesChanged ||
       sorted.length === 0 ||
       (lastTimeRef.current != null && sorted.length < lastDataLenRef.current);
 
@@ -319,7 +331,17 @@ export default function MarketChart({
       lastTimeRef.current = sorted.length ? sorted[sorted.length - 1].time : null;
 
       if (sorted.length > 0) {
-        chart.timeScale().fitContent();
+        if (seriesChanged) {
+          // Initial load: show a readable window (90-120 bars) instead of squeezing everything.
+          if (sorted.length > 120) {
+            chart.timeScale().setVisibleLogicalRange({ from: sorted.length - 110, to: sorted.length + 8 });
+          } else {
+            chart.timeScale().fitContent();
+          }
+        } else if (sorted.length <= 30) {
+          chart.timeScale().fitContent();
+        }
+        // For replay shrink/grow resets, preserve the user's current zoom/scroll position.
       }
       return;
     }

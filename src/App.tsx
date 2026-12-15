@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense } from "react";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -72,7 +73,9 @@ import Loyalty from "./pages/Loyalty";
 import Partners from "./pages/Partners";
 import Payouts from "./pages/Payouts";
 import Pricing from "./pages/Pricing";
+import Download from "./pages/Download";
 import InvitationContest from "./pages/InvitationContest";
+import CandleMatrix from "@/components/landing/CandleMatrix";
 import LoyaltyOperations from "./pages/admin/LoyaltyOperations";
 import PartnerOperations from "./pages/admin/PartnerOperations";
 import DiscountRules from "./pages/admin/DiscountRules";
@@ -97,6 +100,7 @@ const AppContent = () => {
       <Route path="/contact" element={<Contact />} />
       <Route path="/cookies" element={<CookiePolicy />} />
       <Route path="/pricing" element={<Pricing />} />
+      <Route path="/download" element={<Download />} />
       <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
 
       {/* User App Routes (Protected) - USER Layout */}
@@ -177,6 +181,7 @@ const AppContent = () => {
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
+
     </Routes>
   );
 };
@@ -189,6 +194,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <AuthProvider>
+            <CandleMatrix />
             <AppContent />
           </AuthProvider>
         </BrowserRouter>

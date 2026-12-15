@@ -58,6 +58,18 @@ pub fn binance_interval(timeframe: &str) -> Option<&'static str> {
     }
 }
 
+pub fn bybit_interval(timeframe: &str) -> Option<&'static str> {
+    match normalize_timeframe(timeframe)? {
+        "1m" => Some("1"),
+        "5m" => Some("5"),
+        "15m" => Some("15"),
+        "1h" => Some("60"),
+        "4h" => Some("240"),
+        "1d" => Some("D"),
+        _ => None,
+    }
+}
+
 pub fn capability_for(provider: &ProviderId) -> ProviderCapability {
     match provider {
         ProviderId::Binance => ProviderCapability {
@@ -73,11 +85,24 @@ pub fn capability_for(provider: &ProviderId) -> ProviderCapability {
             status_reason: binance_release_gate_reason(),
             license_note: "Binance public Spot market data (crypto). No Yunix API key/proxy. Display/distribution permission for a distributed third-party desktop app is unconfirmed; release builds are gated until confirmed.".to_string(),
         },
+        ProviderId::Bybit => ProviderCapability {
+            id: ProviderId::Bybit,
+            display_name: "Bybit (public market data)".to_string(),
+            asset_classes: vec![AssetClass::Crypto],
+            supported_timeframes: supported_timeframes().iter().map(|s| s.to_string()).collect(),
+            supports_historical: true,
+            supports_live: false,
+            requires_api_key: false,
+            free_tier: true,
+            enabled: true,
+            status_reason: None,
+            license_note: "Bybit public V5 market kline data (crypto). No API key required for public market data. Review Bybit terms before public distribution.".to_string(),
+        },
     }
 }
 
 pub fn list_provider_capabilities() -> Vec<ProviderCapability> {
-    vec![capability_for(&ProviderId::Binance)]
+    vec![capability_for(&ProviderId::Binance), capability_for(&ProviderId::Bybit)]
 }
 
 pub fn validate_historical_request(req: &HistoricalRequest) -> Result<(), ProviderError> {
