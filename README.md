@@ -93,7 +93,6 @@ Yunix is a full-stack trading platform built for traders who treat performance l
 - **Trade Management** — Organise and manage open and closed positions
 - **Analytics Dashboard** — Visual performance metrics, win rate, P&L stats
 - **Backtesting** — Test strategies against historical data with session history
-- **MT5 Connection** — Connect your MetaTrader 5 account directly (Pro plan)
 - **Economic Calendar** — Stay informed on upcoming market events
 - **Trading Sessions** — Track session-specific performance
 
@@ -105,17 +104,12 @@ Yunix is a full-stack trading platform built for traders who treat performance l
 
 ### Certificates & Achievements
 - View and print personalised trading achievement certificates
-- Certificate size guide (Starter/Pro)
+- Certificate size guide 
 
 ### Educational Courses
 - Browse published video courses (all authenticated users)
 - Admin-only course creation with YouTube/Vimeo/direct link support
 - Category filtering and thumbnail support
-
-### Admin & CEO Controls
-- Role-based admin panel for course and user management
-- CEO dashboard for toggling platform features globally
-- Feature flags system with plan-level and toggle-level control
 
 ---
 
